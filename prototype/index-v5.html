@@ -1,0 +1,597 @@
+<!doctype html>
+<html lang="lt">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Bakas</title>
+<link rel="stylesheet" href="https://unpkg.com/maplibre-gl@4.7.1/dist/maplibre-gl.css">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Archivo:wdth,wght@62..125,400..900&display=swap">
+<style>
+/* ============ Bakas — "price board" design system ============
+   paper + ink + one signal colour (sun). Numbers are set condensed,
+   like the digits on a fuel-station price board. */
+:root{
+  --frame:#DCD8CF; --paper:#F3F1EC; --card:#FFFFFF; --ink:#121212; --ink-2:#4A4842; --mute:#8C887E; --line:#E3DFD6;
+  --sun:#FFC21A; --sun-ink:#191300; --sun-soft:#FFF3CC;
+}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){
+  --frame:#000; --paper:#0F0F10; --card:#1A1A1C; --ink:#F3F1EC; --ink-2:#C2BEB5; --mute:#7D7A73; --line:#2B2B2E; --sun-soft:#2E2508;
+}}
+*{box-sizing:border-box;margin:0;padding:0}
+html,body{height:100%}
+body{background:var(--frame);color:var(--ink);font:450 15px/1.4 Archivo,system-ui,sans-serif;font-stretch:100%;-webkit-font-smoothing:antialiased;overflow:hidden}
+button,input{font:inherit;color:inherit;border:0;background:none}
+button{cursor:pointer}
+a{color:inherit;text-decoration:none}
+:focus-visible{outline:2px solid var(--sun);outline-offset:2px}
+.board{font-stretch:68%;font-weight:800;font-variant-numeric:tabular-nums;letter-spacing:-.01em;line-height:.9}
+svg.i{width:22px;height:22px;stroke:currentColor;fill:none;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round;flex:none}
+@media (prefers-reduced-motion:reduce){*{transition:none!important;animation:none!important}}
+
+.app{position:relative;height:100dvh;max-width:440px;margin:0 auto;background:var(--paper);overflow:hidden}
+@media (min-width:600px){ body{display:grid;place-items:center} .app{width:400px;height:min(860px,96dvh);border-radius:44px;box-shadow:0 30px 80px rgba(0,0,0,.25)} }
+
+/* ---------- home ---------- */
+#map{position:absolute;inset:0}
+.maplibregl-ctrl-attrib{font-size:9px;opacity:.6}
+.top{position:absolute;z-index:5;left:12px;right:12px;top:max(12px,env(safe-area-inset-top));display:flex;align-items:center;gap:8px}
+.mark{font-stretch:62%;font-weight:900;font-size:30px;letter-spacing:-.02em;line-height:1;padding:0 4px;text-shadow:0 0 12px var(--paper),0 0 4px var(--paper)}
+.mark i{font-style:normal;color:var(--sun)}
+.fuel{margin-left:auto;display:flex;background:var(--ink);border-radius:14px;padding:3px;gap:2px}
+.fuel button{width:46px;height:38px;border-radius:11px;color:var(--mute);display:grid;place-items:center}
+.fuel button[aria-pressed=true]{background:var(--paper);color:var(--ink)}
+.fi{display:block;flex:none;font-family:Archivo,sans-serif;font-stretch:75%}
+.round{width:44px;height:44px;border-radius:14px;background:var(--card);display:grid;place-items:center;border:1px solid var(--line);position:relative}
+.round .n{position:absolute;top:-5px;right:-5px;min-width:18px;height:18px;border-radius:9px;background:var(--sun);color:var(--sun-ink);font-size:11px;font-weight:800;display:grid;place-items:center;padding:0 4px}
+.me-btn{position:absolute;z-index:5;right:12px;bottom:260px}
+.pillbtn{position:absolute;z-index:5;left:12px;bottom:260px;height:44px;padding:0 16px 0 12px;border-radius:14px;background:var(--card);border:1px solid var(--line);font-weight:700;font-size:14.5px;display:flex;gap:8px;align-items:center}
+.lg{border-radius:11px;flex:none;object-fit:cover;background:#fff;outline:1px solid var(--line);outline-offset:-1px}
+.lg.mono{display:grid;place-items:center;background:var(--ink);color:var(--paper);font-weight:800;font-stretch:80%;outline:0}
+
+/* the one answer */
+.pick{position:absolute;z-index:6;left:12px;right:12px;bottom:max(12px,env(safe-area-inset-bottom));background:var(--card);border-radius:24px;border:1px solid var(--line);overflow:hidden;box-shadow:0 18px 40px rgba(0,0,0,.12)}
+
+.lbl{font-size:12px;font-weight:700;letter-spacing:.12em;text-transform:uppercase;color:var(--mute);font-stretch:85%}
+
+.pick .main{display:grid;grid-template-columns:1fr auto;align-items:center;gap:12px 12px;padding:16px 18px 14px;cursor:pointer;width:100%;text-align:left}
+.pick .lbl{grid-column:1/3}
+.who{display:flex;gap:12px;align-items:center;min-width:0}
+.who>div{min-width:0}
+.pick .acts{display:flex;align-items:center;gap:12px;padding:10px 10px 10px 18px;border-top:1px solid var(--line)}
+.pick .acts .why{flex:1;min-width:0}
+.go{display:inline-flex;align-items:center;gap:8px;background:var(--sun);color:var(--sun-ink);font-weight:800;font-size:15px;padding:12px 16px 12px 20px;border-radius:999px;flex:none}
+.go svg{width:18px;height:18px;stroke-width:2.4}
+.radius{position:absolute;z-index:2;top:11px;right:12px;font-size:12px;font-weight:700;letter-spacing:.1em;text-transform:uppercase;font-stretch:85%;color:var(--mute);display:flex;gap:2px;align-items:center;padding:5px 6px;border-radius:8px}
+.radius svg{width:14px;height:14px}
+.pick h2{font-size:21px;font-weight:800;letter-spacing:-.02em;line-height:1.1;font-stretch:88%;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.pick .where{color:var(--mute);font-size:14px;margin-top:2px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.pick .price{font-size:56px;text-align:right}
+.pick .price small{font-size:24px;margin-left:2px;color:var(--mute)}
+.why{font-size:13.5px;color:var(--ink-2);display:flex;align-items:center;gap:8px;min-height:20px}
+.chip{background:var(--sun);color:var(--sun-ink);font-weight:800;border-radius:7px;padding:1px 6px;font-size:12.5px;white-space:nowrap}
+
+
+
+
+.x{position:absolute;z-index:2;top:10px;right:10px;width:30px;height:30px;border-radius:50%;background:var(--paper);display:grid;place-items:center}
+.x svg{width:16px;height:16px}
+
+/* ---------- full screens ---------- */
+.screen{position:absolute;inset:0;z-index:20;background:var(--paper);display:flex;flex-direction:column;transform:translateY(100%);transition:transform .38s cubic-bezier(.2,.8,.2,1),visibility 0s .38s;visibility:hidden}
+.screen.on{transform:none;visibility:visible;transition:transform .38s cubic-bezier(.2,.8,.2,1)}
+.screen header{display:flex;align-items:center;gap:8px;padding:max(14px,env(safe-area-inset-top)) 12px 6px}
+.screen header h1{font-size:17px;font-weight:800;font-stretch:85%}
+.hbtn{display:flex;align-items:center;gap:6px;font-size:17px;font-weight:800;font-stretch:85%;padding:8px 4px}
+.hbtn svg.i{width:16px;height:16px;color:var(--mute)}
+.screen header .end{margin-left:auto;display:flex}
+.screen .content{flex:1;overflow-y:auto;padding:8px 20px 40px;scrollbar-width:none}
+.back{width:44px;height:44px;border-radius:14px;display:grid;place-items:center}
+.title{font-size:44px;font-weight:900;font-stretch:66%;letter-spacing:-.01em;line-height:.95;margin:6px 0 10px}
+.lead{color:var(--ink-2);font-size:15.5px;max-width:32ch}
+.tlink{font-weight:700;font-size:14px;padding:8px 6px;color:var(--mute)}
+.tlink[aria-pressed=true]{color:var(--ink);text-decoration:underline;text-decoration-color:var(--sun);text-decoration-thickness:3px;text-underline-offset:6px}
+
+/* list */
+.r{display:grid;grid-template-columns:auto 1fr auto;gap:2px 12px;align-items:center;width:100%;text-align:left;padding:14px 0;border-bottom:1px solid var(--line)}
+.r b{font-weight:700;font-size:16px}
+.r .lg{grid-row:1/3}
+.r small{grid-column:2;color:var(--mute);font-size:13px}
+.r .board{grid-row:1/3;grid-column:3;font-size:34px;display:flex;align-items:center;gap:8px}
+.dot{width:8px;height:8px;border-radius:50%;background:var(--sun);display:inline-block}
+.r.first .board{background:var(--sun);color:var(--sun-ink);padding:6px 8px 4px;border-radius:10px}
+.r.first .dot{background:var(--sun-ink)}
+
+/* station */
+.d-brand{display:flex;align-items:center;gap:10px;color:var(--mute);font-weight:700;font-size:13px;letter-spacing:.08em;text-transform:uppercase;font-stretch:85%}
+.sw{width:12px;height:12px;border-radius:4px}
+.big{font-size:132px;margin:22px 0 8px;display:flex;align-items:flex-end;gap:6px}
+.big small{font-size:30px;color:var(--mute);margin-bottom:12px}
+.calc{font-size:15px;color:var(--ink-2);display:flex;flex-wrap:wrap;gap:6px 10px;align-items:center}
+.calc s{color:var(--mute)}
+.fuels{display:grid;grid-template-columns:repeat(3,1fr);border-top:1px solid var(--line);border-bottom:1px solid var(--line);margin:24px 0}
+.fuels button{padding:14px 0 12px;text-align:left}
+.fuels button+button{border-left:1px solid var(--line);padding-left:14px}
+.fuels .k{display:flex;align-items:center;gap:6px;font-size:12px;font-weight:700;color:var(--mute);letter-spacing:.06em;text-transform:uppercase;font-stretch:85%}
+.fuels .board{font-size:30px;display:block;margin-top:6px}
+.fuels button[aria-pressed=true] .k{color:var(--ink)}
+.fuels button[aria-pressed=true] .fi{color:var(--ink)}
+.fuels button[aria-pressed=false] .fi{color:var(--mute)}
+.scale{margin:8px 0 26px}
+.scale p{font-size:15px;margin-bottom:12px}
+.scale p b{font-weight:800}
+.scale .line{position:relative;height:6px;border-radius:3px;background:linear-gradient(90deg,var(--ink),var(--line))}
+.scale .knob{position:absolute;top:50%;width:18px;height:18px;border-radius:50%;background:var(--sun);border:3px solid var(--paper);transform:translate(-50%,-50%);box-shadow:0 0 0 1px var(--ink)}
+.scale .ends{display:flex;justify-content:space-between;font-size:12px;color:var(--mute);margin-top:8px}
+.cta{display:flex;align-items:center;justify-content:center;gap:10px;width:100%;padding:18px;border-radius:18px;background:var(--ink);color:var(--paper);font-weight:800;font-size:17px}
+.cta.sun{background:var(--sun);color:var(--sun-ink)}
+.cta[hidden]{display:none}
+.addr{color:var(--mute)}
+.more{display:block;margin:22px 0 0;color:var(--mute);font-size:13px;line-height:1.55}
+
+/* wallet */
+.week{display:grid;grid-template-columns:repeat(7,1fr);gap:4px;margin:22px 0 30px}
+.week div{text-align:center;padding:10px 0 8px;border-radius:12px}
+.week .d{font-size:11px;font-weight:700;color:var(--mute);letter-spacing:.06em;text-transform:uppercase}
+.week .board{font-size:26px;display:block;margin:5px 0 3px}
+.week small{font-size:10.5px;color:var(--mute);font-weight:600;display:block;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;padding:0 2px}
+.week .now{background:var(--ink);color:var(--paper)}
+.week .zero .board{color:var(--line)}
+.sect{display:flex;justify-content:space-between;align-items:baseline;margin:6px 0 12px}
+.sect h3{font-size:13px;font-weight:800;letter-spacing:.12em;text-transform:uppercase;font-stretch:85%}
+.sect span{font-size:12.5px;color:var(--mute)}
+.cards{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.cc{aspect-ratio:1.58;border-radius:16px;padding:12px;display:flex;flex-direction:column;justify-content:space-between;text-align:left;position:relative;border:1.5px dashed var(--line);color:var(--ink-2);transition:transform .15s;user-select:none;-webkit-user-select:none;-webkit-touch-callout:none}
+.cc:active{transform:scale(.97)}
+.cc .net{font-size:11px;font-weight:800;letter-spacing:.1em;text-transform:uppercase;font-stretch:85%;opacity:.75}
+.cc b{font-weight:800;font-size:15px;line-height:1.1;font-stretch:90%}
+.cc .board{font-size:28px;align-self:flex-end}
+.cc .board small{font-size:13px;font-weight:700}
+.cc .tick{position:absolute;top:10px;right:10px;width:22px;height:22px;border-radius:50%;border:1.5px solid var(--line);display:grid;place-items:center}
+.cc[aria-pressed=true]{border:0;color:#fff;background:var(--c);box-shadow:0 10px 22px -12px var(--c)}
+.cc[aria-pressed=true]::after{content:"";position:absolute;inset:0;border-radius:16px;background:linear-gradient(135deg,rgba(255,255,255,.2),transparent 45%);pointer-events:none}
+.cc[aria-pressed=true] .tick{background:#fff;border-color:#fff}
+.cc[aria-pressed=true] .tick::after{content:"";width:9px;height:5px;border-left:2px solid var(--c);border-bottom:2px solid var(--c);transform:rotate(-45deg) translate(1px,-1px)}
+
+/* sheet (card rules / how we calculate) */
+.sheet{position:absolute;inset:0;z-index:40;background:rgba(0,0,0,.45);display:flex;align-items:flex-end;opacity:0;visibility:hidden;transition:opacity .2s,visibility 0s .2s}
+.sheet.on{opacity:1;visibility:visible;transition:opacity .2s}
+.sheet .in{background:var(--paper);border-radius:28px 28px 0 0;width:100%;padding:24px 22px calc(22px + env(safe-area-inset-bottom));transform:translateY(30px);transition:transform .3s cubic-bezier(.2,.8,.2,1);max-height:85%;overflow-y:auto}
+.sheet.on .in{transform:none}
+.sheet h2{font-size:34px;font-weight:900;font-stretch:66%;line-height:1;margin:6px 0 14px}
+.sheet p{color:var(--ink-2);margin-bottom:10px}
+.rule{display:grid;grid-template-columns:76px 1fr;gap:12px;padding:14px 0;border-top:1px solid var(--line)}
+.rule .board{font-size:34px}
+.rule b{font-weight:700}
+.rule small{display:block;color:var(--mute);font-size:13px;margin-top:2px}
+.rule .q{display:inline-block;margin-top:6px;font-size:11.5px;font-weight:700;color:var(--sun-ink);background:var(--sun-soft);border-radius:6px;padding:1px 6px}
+
+/* onboarding */
+.onb-top{display:flex;align-items:center;gap:10px;padding:max(14px,env(safe-area-inset-top)) 12px 0;min-height:58px}
+.prog{flex:1;display:flex;gap:4px}
+.prog i{flex:1;height:4px;border-radius:2px;background:var(--line);transition:background .3s}
+.prog i.on{background:var(--ink)}
+.skip{font-weight:700;font-size:14px;color:var(--mute);padding:8px 6px}
+.q{animation:qin .35s cubic-bezier(.2,.8,.2,1)}
+@keyframes qin{from{opacity:0;transform:translateY(14px)}to{opacity:1;transform:none}}
+.q .title{margin-top:8px}
+.opts{margin-top:26px;border-top:1px solid var(--line)}
+.opt{display:flex;align-items:center;gap:14px;width:100%;padding:17px 2px;border-bottom:1px solid var(--line);text-align:left;user-select:none;-webkit-user-select:none;-webkit-touch-callout:none}
+.opt .nm{flex:1;min-width:0;font-size:19px;font-weight:750;font-stretch:88%;line-height:1.15}
+.opt .nm small{display:block;font-size:13px;font-weight:450;color:var(--mute);font-stretch:100%;margin-top:3px}
+.opt .board{font-size:36px}
+.opt .board small{font-size:15px;color:var(--mute);margin-left:2px}
+.chk{width:28px;height:28px;border-radius:50%;border:1.5px solid var(--line);display:grid;place-items:center;flex:none;transition:background .15s,border-color .15s}
+.opt[aria-pressed=true] .chk{background:var(--ink);border-color:var(--ink)}
+.opt[aria-pressed=true] .chk::after{content:"";width:11px;height:6px;border-left:2.5px solid var(--paper);border-bottom:2.5px solid var(--paper);transform:rotate(-45deg) translate(1px,-1px)}
+.opt.one[aria-pressed=true] .board{background:var(--sun);color:var(--sun-ink);border-radius:10px;padding:4px 8px 2px}
+.opt.one[aria-pressed=true] .board small{color:var(--sun-ink)}
+.sq{width:14px;height:14px;border-radius:4px;flex:none}
+.minicard{width:48px;height:31px;border-radius:7px;flex:none;position:relative;overflow:hidden;background:var(--c)}
+.minicard::before{content:"";position:absolute;left:0;right:0;top:7px;height:5px;background:rgba(0,0,0,.28)}
+.minicard::after{content:"";position:absolute;left:6px;bottom:6px;width:10px;height:7px;border-radius:2px;background:rgba(255,255,255,.75)}
+.hello{min-height:100%;display:flex;flex-direction:column;justify-content:flex-end;padding-bottom:12px}
+.hello .mark{font-size:84px;padding:0;text-shadow:none;margin-bottom:auto;padding-top:20px}
+.demo{display:flex;align-items:baseline;gap:14px;margin:0 0 22px}
+.demo s{font-size:38px;color:var(--mute);text-decoration-thickness:3px}
+.demo .board{font-size:74px}
+.demo .board span{background:var(--sun);color:var(--sun-ink);padding:2px 8px 0;border-radius:12px;display:inline-block;animation:pop .5s .5s both cubic-bezier(.2,1.4,.4,1)}
+@keyframes pop{from{transform:scale(.6);opacity:0}to{transform:none;opacity:1}}
+.facts{display:flex;gap:22px;margin-top:20px;color:var(--mute);font-size:13px}
+.facts b{display:block;color:var(--ink);font-size:24px;font-stretch:68%;font-weight:800;line-height:1.1}
+.reveal{min-height:100%;display:flex;flex-direction:column;justify-content:center;padding-bottom:10px}
+.reveal .huge{font-size:150px;line-height:.85;margin:14px 0 14px}
+.reveal .huge span{background:var(--sun);color:var(--sun-ink);border-radius:18px;padding:10px 12px 2px;display:inline-block;animation:pop .55s .15s both cubic-bezier(.2,1.4,.4,1)}
+.reveal .calc{margin-bottom:28px}
+.reveal h2{font-size:26px;font-weight:800;font-stretch:88%;line-height:1.1}
+.reveal .where{color:var(--mute);margin-top:4px}
+.reveal .sum{margin-top:22px;padding-top:16px;border-top:1px solid var(--line);font-size:15px;color:var(--ink-2)}
+.reveal .sum b{color:var(--ink);font-weight:800}
+.foot{padding:12px 20px max(20px,env(safe-area-inset-bottom))}
+.live{font-size:14px;color:var(--ink-2);margin-bottom:12px}
+.live:empty{display:none}
+.live b{font-weight:800;color:var(--ink)}
+.me{width:16px;height:16px;border-radius:50%;background:var(--ink);border:3px solid var(--sun);box-shadow:0 0 0 6px rgba(255,194,26,.3)}
+</style>
+</head>
+<body>
+<div class="app" id="app">
+
+  <!-- ===== HOME: map + one answer ===== -->
+  <div id="map" role="application" aria-label="Degalinių žemėlapis"></div>
+  <div class="top">
+    <div class="mark" aria-label="Bakas">bakas<i>.</i></div>
+    <div class="fuel" role="group" aria-label="Degalai" id="fuel">
+      
+    </div>
+    <button class="round" id="open-wallet" aria-label="Mano kortelės"><svg class="i" viewBox="0 0 24 24"><rect x="3" y="6" width="18" height="13" rx="3"/><path d="M3 10h18"/></svg><span class="n" id="ncards" hidden></span></button>
+  </div>
+  <button class="pillbtn" id="open-list"></button>
+  <button class="round me-btn" id="locate" aria-label="Mano vieta"><svg class="i" viewBox="0 0 24 24"><circle cx="12" cy="12" r="3"/><path d="M12 3v3M12 18v3M3 12h3M18 12h3"/></svg></button>
+
+  <section class="pick" id="pick" aria-live="polite"></section>
+
+  <!-- ===== LIST ===== -->
+  <section class="screen" id="s-list" aria-label="Visos degalinės">
+    <header><button class="back" data-close aria-label="Atgal"><svg class="i" viewBox="0 0 24 24"><path d="M6 9l6 6 6-6"/></svg></button><button class="hbtn" id="list-h"></button>
+      <div class="end"><button class="tlink" data-sort="kaina">Pigiausios</button><button class="tlink" data-sort="arti">Arčiausios</button></div></header>
+    <div class="content"><div id="rows"></div></div>
+  </section>
+
+  <!-- ===== STATION ===== -->
+  <section class="screen" id="s-station" aria-label="Degalinė">
+    <header><button class="back" data-close aria-label="Atgal"><svg class="i" viewBox="0 0 24 24"><path d="M6 9l6 6 6-6"/></svg></button></header>
+    <div class="content" id="station"></div>
+  </section>
+
+  <!-- ===== WALLET ===== -->
+  <section class="screen" id="s-wallet" aria-label="Mano kortelės">
+    <header><button class="back" data-close aria-label="Atgal"><svg class="i" viewBox="0 0 24 24"><path d="M6 9l6 6 6-6"/></svg></button><div class="end"><button class="tlink" id="about-btn">Kaip skaičiuojame?</button></div></header>
+    <div class="content" id="wallet"></div>
+  </section>
+
+  <!-- ===== ONBOARDING ===== -->
+  <section class="screen" id="s-onb" aria-label="Pradžia">
+    <div class="onb-top" id="onb-top"></div>
+    <div class="content" id="onb"></div>
+    <div class="foot"><p class="live" id="onb-live"></p><button class="cta" id="onb-next">Pradėti</button></div>
+  </section>
+
+  <!-- ===== SHEET ===== -->
+  <div class="sheet" id="sheet"><div class="in" id="sheet-in" role="dialog" aria-modal="true"></div></div>
+</div>
+
+<script src="logos.js"></script>
+<script src="data.js"></script>
+<script src="https://unpkg.com/maplibre-gl@4.7.1/dist/maplibre-gl.js"></script>
+<script>
+/* ================= discount data (researched 2026-10-07, see ../DISCOUNTS.md) ================= */
+const NETS = {
+  viada:{name:"VIADA",re:/Viada/i,color:"#C8102E"}, ck:{name:"Circle K",re:/Circle K/i,color:"#E4540C"},
+  neste:{name:"Neste",re:/Neste/i,color:"#0B6B37"}, bp:{name:"Baltic Petroleum",re:/Baltic Petroleum/i,color:"#1C46C9"},
+  emsi:{name:"EMSI",re:/Emsi/i,color:"#6B2FD6"},
+};
+const CARDS = [
+  {id:"viadastudy",net:"viada",name:"VIADA Study"},        {id:"viadaplus",net:"viada",name:"ViadaPLUS"},
+  {id:"ckextra",   net:"ck",   name:"Circle K extra"},     {id:"neste",    net:"neste",name:"NESTE kortelė"},
+  {id:"seimos",    net:"viada",name:"Šeimos kortelė"},     {id:"pola",     net:"viada",name:"POLA"},
+  {id:"aciu",      net:"ck",   name:"Maxima AČIŪ"},        {id:"rimi",     net:"neste",name:"Mano RIMI"},
+  {id:"bp",        net:"bp",   name:"BP nuolaidų kortelė"},{id:"emsi",     net:"emsi", name:"EMSI kortelė"},
+  {id:"emsistud",  net:"emsi", name:"EMSI studento"},
+];
+// ct off the LEA cash price. Discounts never stack: the biggest applicable one wins. ok:0 = could not re-confirm.
+const RULES = [
+  {net:"viada",card:"viadaplus", ct:3,  t:"Kasdien", c:"−3,5 ct, jei praėjusį mėnesį įsipylei daugiau nei 70 l.", ok:1, src:"https://www.viada.lt/korteles-ir-lojalumas/viadaplus-lojalumas/"},
+  {net:"viada",card:"viadaplus", ct:10, station:"lk", t:"35 degalinėse", c:"„Lokali akcija“ — kasdien, tik pažymėtose VIADA degalinėse.", ok:1, src:"https://www.viada.lt/lokali-akcija/"},
+  {net:"viada",card:"viadaplus", ct:10, days:[6,0], hol:1, t:"Savaitgaliais", c:"Šeštadieniais, sekmadieniais ir švenčių dienomis.", ok:0, src:"https://www.viada.lt/"},
+  {net:"viada",card:"viadastudy",ct:10, t:"Kasdien", c:"Studentams ir moksleiviams, visiems degalams ir dujoms.", ok:1, src:"https://www.viada.lt/korteles-ir-lojalumas/study/"},
+  {net:"viada",card:"seimos",    ct:6,  t:"Kasdien", c:"Mokant grynaisiais ar banko kortele.", ok:1, src:"https://www.viada.lt/korteles-ir-lojalumas/partneriu-nuolaidu-korteles/"},
+  {net:"viada",card:"pola",      ct:10, t:"Kasdien", c:"Onkologinių pacientų asociacijos kortelė.", ok:1, src:"https://www.viada.lt/korteles-ir-lojalumas/partneriu-nuolaidu-korteles/"},
+  {net:"ck",   card:"ckextra",   ct:3.5,t:"Kasdien", c:"Po 10 ir 20 apsilankymų per 90 d. — daugiau.", ok:1, src:"https://www.circlek.lt/privatiems/extra"},
+  {net:"ck",   card:"ckextra",   ct:10, days:[5,6,0], until:"2026-11-04", t:"Penkt.–sekm.", c:"Aktyvuok premiją programėlėje ir mokėk programėle. Iki lapkričio 4 d.", ok:1, src:"https://www.circlek.lt/10ct"},
+  {net:"ck",   card:"aciu",      ct:3.5,byFuel:{snd:4.3}, t:"Kasdien", c:"Dujoms −4,3 ct. Kortelė susieta su extra paskyra.", ok:1, src:"https://www.circlek.lt/aciu"},
+  {net:"neste",card:"neste",     ct:7,  days:[3], t:"Trečiadieniais", c:"„Nuolaidadienis“ su NESTE programėle ar kortele.", ok:0, src:"https://www.neste.lt/"},
+  {net:"neste",card:"rimi",      ct:2.9,until:"2026-12-31", t:"Kasdien", c:"Dar 0,9 ct grįžta į Mano RIMI. Iki gruodžio 31 d.", ok:1, src:"https://www.rimi.lt/mano-rimi/mano-rimi-lojalumo-programa/dviguba-nauda-neste-degalinese"},
+  {net:"bp",   card:"bp",        ct:3,  exclude:"cp", t:"Kasdien", c:"Negalioja CASH PRICE+ degalinėse.", ok:1, src:"https://balticpetroleum.lt/korteles-privatiems"},
+  {net:"emsi", card:"emsi",      ct:3,  t:"Kasdien", c:"Benzinui, dyzelinui ir dujoms.", ok:1, src:"https://emsi.lt/lojalumas/"},
+  {net:"emsi", card:"emsistud",  ct:3,  t:"Kasdien", c:"Su LSP ar ISIC. Dar −20 % kavai.", ok:1, src:"https://emsi.lt/lojalumas/"},
+];
+const HOLIDAYS=["01-01","02-16","03-11","04-05","04-06","05-01","06-24","07-06","08-15","11-01","11-02","12-24","12-25","12-26"];
+const DAY=["S","Pr","A","T","K","Pn","Š"], WEEK=[1,2,3,4,5,6,0];
+const FUEL={benzinas_95:"95",dyzelinas:"Dyzelinas",snd:"Dujos"};
+const CONS=7; // l/100 km, for the detour cost
+
+/* ================= state ================= */
+const S=LEA.stations.map((s,i)=>({...s,id:i}));
+const now=new Date(), TODAY=now.toISOString().slice(0,10), DOW=now.getDay(), HOL=HOLIDAYS.includes(TODAY.slice(5));
+const st={fuel:"benzinas_95",cards:[],tank:40,radius:10,onboarded:false};
+try{Object.assign(st,JSON.parse(localStorage.getItem("bakas.v4")||"{}"))}catch(e){}
+const save=()=>{try{localStorage.setItem("bakas.v4",JSON.stringify(st))}catch(e){}};
+const ui={me:{y:54.6858,x:25.2877},focus:null,sort:"kaina",fuelView:null,reframe:true};
+
+/* ================= helpers ================= */
+const esc=s=>String(s??"").replace(/[&<>"]/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]));
+const P=v=>v.toFixed(3).replace(".",","), E=v=>v.toFixed(2).replace(".",",")+" €", K=v=>(v<10?v.toFixed(1):String(Math.round(v))).replace(".",",")+" km";
+const CT=c=>String(c).replace(".",",");
+const km=(a,b)=>{const R=6371,r=Math.PI/180,dy=(b.y-a.y)*r,dx=(b.x-a.x)*r;const h=Math.sin(dy/2)**2+Math.cos(a.y*r)*Math.cos(b.y*r)*Math.sin(dx/2)**2;return 2*R*Math.asin(Math.sqrt(h))};
+const netOf=s=>Object.keys(NETS).find(k=>NETS[k].re.test(s.c));
+const street=a=>{const p=a.split(",");return (p.length>1?p[1]:p[0]).trim()};
+const cardOf=id=>CARDS.find(c=>c.id===id);
+const mine=()=>new Set(st.cards);
+const ctOf=(r,f)=>(r.byFuel&&r.byFuel[f])??r.ct;
+const applies=(r,s)=>netOf(s)===r.net&&(!r.station||s[r.station])&&(!r.exclude||!s[r.exclude])
+  &&(!r.days||r.days.includes(DOW)||(r.hol&&HOL))&&(!r.until||TODAY<=r.until);
+function price(s,f,cards=mine()){
+  const cash=s.p[f]; if(!cash) return null;
+  let d=null; for(const r of RULES){ if(cards.has(r.card)&&applies(r,s)){const c=ctOf(r,f); if(!d||c>d.ct) d={r,ct:c};} }
+  return {cash,d,you:+(cash-(d?d.ct/100:0)).toFixed(3)};
+}
+function around(radius=st.radius){
+  const out=[]; for(const s of S){ const p=price(s,st.fuel); if(!p) continue; const dist=km(ui.me,s); if(dist>radius) continue;
+    out.push({s,...p,dist,cost:p.you*st.tank+dist*2*CONS/100*p.you}); }
+  return out;
+}
+const RADII=[3,5,10,25,50];
+const LOGOS=window.LOGOS||{};
+const initials=b=>{const w=b.replace(/^(UAB|AB)\s+/i,"").replace(/[^A-Za-zĄČĘĖĮŠŲŪŽąčęėįšųūž ]/g,"").trim().split(/\s+/);return ((w[0]||"?")[0]+(w[1]?w[1][0]:(w[0][1]||""))).toUpperCase()};
+function logo(s,size=36){ const u=LOGOS[s.c]; const css=`width:${size}px;height:${size}px;border-radius:${Math.round(size*.3)}px`;
+  return u?`<img class="lg" src="${u}" alt="" style="${css}">`:`<span class="lg mono" style="${css};font-size:${Math.round(size*.38)}px">${esc(initials(s.b))}</span>`; }
+function fuelIcon(k,size=26){ // EU EN 16942 pump identifiers: circle = petrol, square = diesel, diamond = gas
+  const t={benzinas_95:"95",dyzelinas:"D",snd:"LPG"}[k];
+  const shape=k==="benzinas_95"?'<circle cx="16" cy="16" r="13.5"/>':k==="dyzelinas"?'<rect x="3" y="3" width="26" height="26" rx="3"/>':'<path d="M16 1.8 30.2 16 16 30.2 1.8 16Z"/>';
+  return `<svg class="fi" viewBox="0 0 32 32" width="${size}" height="${size}" aria-hidden="true"><g fill="none" stroke="currentColor" stroke-width="2.4">${shape}</g><text x="16" y="17" text-anchor="middle" dominant-baseline="middle" font-size="${t.length>2?9.5:13}" font-weight="800" fill="currentColor">${t}</text></svg>`;
+}
+const navUrl=s=>/iPhone|iPad/.test(navigator.userAgent)?`maps://?daddr=${s.y},${s.x}`:`https://www.google.com/maps/dir/?api=1&destination=${s.y},${s.x}`;
+
+/* ================= map ================= */
+const dark=matchMedia("(prefers-color-scheme: dark)").matches;
+const map=new maplibregl.Map({container:"map",style:`https://tiles.openfreemap.org/styles/${dark?"dark":"positron"}`,center:[ui.me.x,ui.me.y],zoom:12.4,attributionControl:{compact:true}});
+const meEl=document.createElement("div");meEl.className="me";
+const meMk=new maplibregl.Marker({element:meEl}).setLngLat([ui.me.x,ui.me.y]).addTo(map);
+function pillImg(fill,stroke){
+  const r=2,w=40*r,h=28*r,c=document.createElement("canvas");c.width=w;c.height=h;const g=c.getContext("2d");
+  g.fillStyle=fill;g.beginPath();g.roundRect(r,r,w-2*r,h-2*r,9*r);g.fill();
+  if(stroke){g.strokeStyle=stroke;g.lineWidth=r;g.beginPath();g.roundRect(1.5*r,1.5*r,w-3*r,h-3*r,8.5*r);g.stroke();}
+  return {width:w,height:h,data:g.getImageData(0,0,w,h).data};
+}
+const logoKeys=[...new Set(Object.values(LOGOS))]; // pin image per logo ("g" = generic)
+const loadImg=u=>new Promise(r=>{const i=new Image();i.onload=()=>r(i);i.onerror=()=>r(null);i.src=u});
+function pinImg(img,fill,stroke,dot){ // [logo | price] pill; only the price part stretches
+  const r=2,L=26,w=(L+36)*r,h=28*r,c=document.createElement("canvas");c.width=w;c.height=h;const g=c.getContext("2d");
+  g.fillStyle=fill;g.beginPath();g.roundRect(r,r,w-2*r,h-2*r,10*r);g.fill();
+  if(stroke){g.strokeStyle=stroke;g.lineWidth=r;g.beginPath();g.roundRect(1.5*r,1.5*r,w-3*r,h-3*r,9.5*r);g.stroke();}
+  g.save();g.beginPath();g.roundRect(4*r,4*r,20*r,20*r,6*r);g.clip();
+  if(img){g.fillStyle="#fff";g.fillRect(4*r,4*r,20*r,20*r);const sc=Math.max(20*r/img.width,20*r/img.height);g.drawImage(img,4*r+(20*r-img.width*sc)/2,4*r+(20*r-img.height*sc)/2,img.width*sc,img.height*sc);}
+  else{g.fillStyle=dot;g.fillRect(4*r,4*r,20*r,20*r);g.fillStyle=fill;g.beginPath();g.moveTo(14*r,8*r);g.bezierCurveTo(18*r,13*r,19*r,15*r,19*r,17*r);g.arc(14*r,17*r,5*r,0,Math.PI);g.bezierCurveTo(9*r,15*r,10*r,13*r,14*r,8*r);g.fill();}
+  g.restore();
+  return {width:w,height:h,data:g.getImageData(0,0,w,h).data};
+}
+function features(){ // "top" = 5 cheapest within the radius (black pins); "•" = your discount applied
+  const top=new Set(around().sort((a,b)=>a.you-b.you).slice(0,5).map(x=>x.s.id));
+  return {type:"FeatureCollection",features:S.flatMap(s=>{const p=price(s,st.fuel); if(!p) return [];
+    return [{type:"Feature",geometry:{type:"Point",coordinates:[s.x,s.y]},properties:{id:s.id,k:p.you,l:P(p.you)+(p.d?" •":""),top:top.has(s.id),lk:LOGOS[s.c]?String(logoKeys.indexOf(LOGOS[s.c])):"g"}}]})};
+}
+map.on("load",async()=>{
+  const imgs=await Promise.all(logoKeys.map(loadImg)), m={pixelRatio:2,stretchX:[[66,112]],content:[60,8,116,48]};
+  const V={n:[dark?"#1A1A1C":"#FFFFFF",dark?"#3A3A3E":"#CFCAC0","#8C887E"],t:["#121212",null,"#3A3A3E"],s:["#FFC21A","#121212","#121212"]};
+  [...imgs.map((im,i)=>[String(i),im]),["g",null]].forEach(([k,im])=>{ for(const [v,[f,sk,dt]] of Object.entries(V)) map.addImage(`pin-${k}-${v}`,pinImg(im,f,sk,dt),m); });
+  map.addSource("st",{type:"geojson",data:features()});
+  const L={"text-field":["get","l"],"text-font":["Noto Sans Bold"],"text-size":12.5,"icon-text-fit":"width","icon-text-fit-padding":[0,7,0,3]};
+  const icon=v=>["concat","pin-",["get","lk"],"-"+v];
+  map.addLayer({id:"dots",type:"circle",source:"st",maxzoom:10.5,paint:{"circle-radius":3.5,"circle-color":["case",["get","top"],"#121212","#9C978C"],"circle-stroke-width":1,"circle-stroke-color":"#fff"}});
+  map.addLayer({id:"pins",type:"symbol",source:"st",minzoom:10.5,filter:["!",["get","top"]],layout:{...L,"icon-image":icon("n"),"symbol-sort-key":["get","k"],"text-padding":2},paint:{"text-color":dark?"#F3F1EC":"#121212"}});
+  map.addLayer({id:"top",type:"symbol",source:"st",minzoom:9,filter:["get","top"],layout:{...L,"icon-image":icon("t"),"icon-allow-overlap":true,"text-allow-overlap":true,"symbol-sort-key":["get","k"]},paint:{"text-color":"#FFC21A"}});
+  map.addLayer({id:"sel",type:"symbol",source:"st",filter:["==",["get","id"],-1],layout:{...L,"text-size":14,"icon-image":icon("s"),"icon-allow-overlap":true,"text-allow-overlap":true},paint:{"text-color":"#121212"}});
+  for(const l of ["pins","top","dots"]){
+    map.on("click",l,e=>{ui.focus=e.features[0].properties.id;renderPick()});
+    map.on("mouseenter",l,()=>map.getCanvas().style.cursor="pointer"); map.on("mouseleave",l,()=>map.getCanvas().style.cursor="");
+  }
+  mapReady=true; renderPick();
+});
+let mapReady=false;
+function syncMap(selId){ map.getSource("st")?.setData(features()); if(map.getLayer("sel")) map.setFilter("sel",["==",["get","id"],selId??-1]); }
+
+/* ================= home: the one answer ================= */
+const pickEl=document.getElementById("pick");
+function renderPick(){
+  document.querySelectorAll("#fuel button").forEach(b=>b.setAttribute("aria-pressed",b.dataset.f===st.fuel));
+  const n=st.cards.length, nb=document.getElementById("ncards"); nb.hidden=!n; nb.textContent=n;
+  const list=around();
+  let x=list.slice().sort((a,b)=>a.cost-b.cost)[0];
+  if(ui.focus!=null){ const s=S[ui.focus], p=price(s,st.fuel); if(p) x={s,...p,dist:km(ui.me,s)}; }
+  syncMap(x?.s.id);
+  if(!x){ pickEl.innerHTML=`<button class="main" id="radius"><div class="lbl">Per ${st.radius} km degalinių nėra</div><div class="why">Paspausk ir padidink spindulį</div></button>`; document.getElementById("radius").onclick=pickRadius; return; }
+  const avg=list.reduce((a,y)=>a+y.cash,0)/(list.length||1), diff=(avg-x.you)*100; // ct per litre vs. the average nearby
+  const why=x.d?`<span class="chip">−${CT(x.d.ct)} ct</span><span>${esc(cardOf(x.d.r.card).name)}</span>`
+    :diff>=0.5?`<span>${CT(diff.toFixed(1))} ct/l pigiau nei vidutiniškai</span>`:`<span>Vidutiniškai šalia ${P(avg)} €/l</span>`;
+  pickEl.innerHTML=`
+    ${ui.focus!=null?`<button class="x" id="unfocus" aria-label="Rodyti geriausią"><svg class="i" viewBox="0 0 24 24"><path d="M6 6l12 12M18 6 6 18"/></svg></button>`:""}
+    ${ui.focus==null?`<button class="radius" id="radius" aria-label="Paieškos spindulys">per ${st.radius} km<svg class="i" viewBox="0 0 24 24"><path d="M6 9l6 6 6-6"/></svg></button>`:""}
+    <button class="main" id="open-station">
+      <div class="lbl">${ui.focus!=null?"Pasirinkta":"Pilk čia"} · ${K(x.dist)}</div>
+      <div class="who">${logo(x.s,40)}<div><h2>${esc(x.s.b)}</h2><div class="where">${esc(street(x.s.a))}</div></div></div>
+      <div class="price board">${P(x.you)}<small>€</small></div>
+    </button>
+    <div class="acts"><div class="why">${why}</div><a class="go" href="${navUrl(x.s)}" target="_blank" rel="noopener">Vesti<svg class="i" viewBox="0 0 24 24"><path d="M5 12h14M13 6l6 6-6 6"/></svg></a></div>`;
+  const lb=document.getElementById("open-list");
+  lb.innerHTML=`<svg class="i" viewBox="0 0 24 24"><path d="M4 7h16M4 12h16M4 17h10"/></svg>Visos ${list.length}`;
+  lb.style.bottom=(pickEl.offsetHeight+24)+"px";
+  document.getElementById("open-station").onclick=()=>openStation(x.s.id);
+  document.getElementById("radius")?.addEventListener("click",pickRadius);
+  document.getElementById("unfocus")?.addEventListener("click",()=>{ui.focus=null;reframe()});
+  document.getElementById("locate").style.bottom=(pickEl.offsetHeight+24)+"px";
+  if(ui.reframe&&ui.focus==null&&mapReady){ // keep you + the recommended station in view, clear of header and card
+    ui.reframe=false;
+    map.fitBounds(new maplibregl.LngLatBounds([ui.me.x,ui.me.y],[ui.me.x,ui.me.y]).extend([x.s.x,x.s.y]),
+      {padding:{top:120,bottom:pickEl.offsetHeight+50,left:60,right:60},maxZoom:14.5,duration:700});
+  }
+}
+const reframe=()=>{ui.reframe=true;renderPick()};
+document.getElementById("open-list").onclick=()=>openList();
+document.getElementById("fuel").innerHTML=Object.keys(FUEL).map(k=>`<button data-f="${k}" aria-label="${k==="benzinas_95"?"95 benzinas":FUEL[k]}">${fuelIcon(k,28)}</button>`).join("");
+function pickRadius(){ // radius chooser sheet
+  showSheet(`<span class="lbl">Paieškos spindulys</span><h2>Kaip toli važiuotum?</h2>
+    <div class="opts">${RADII.map(r=>{const n=S.filter(s=>s.p[st.fuel]&&km(ui.me,s)<=r).length;
+      return `<button class="opt one" data-radius="${r}" aria-pressed="${r===st.radius}"><span class="nm">${r} km<small>${n} degalinės</small></span><span class="chk"></span></button>`}).join("")}</div>`);
+}
+document.getElementById("sheet-in").addEventListener("click",e=>{const b=e.target.closest("[data-radius]"); if(!b) return;
+  st.radius=+b.dataset.radius; save(); hideSheet(); ui.focus=null; reframe(); if(document.getElementById("s-list").classList.contains("on")) renderList();});
+document.getElementById("fuel").onclick=e=>{const b=e.target.closest("[data-f]"); if(!b) return; st.fuel=b.dataset.f; save(); reframe();};
+document.getElementById("locate").onclick=()=>navigator.geolocation?.getCurrentPosition(p=>{
+  ui.me={y:p.coords.latitude,x:p.coords.longitude}; meMk.setLngLat([ui.me.x,ui.me.y]); ui.focus=null; reframe();
+},()=>alert("Nepavyko nustatyti vietos — rodome Vilniaus centrą."));
+
+/* ================= screens ================= */
+const open=id=>document.getElementById(id).classList.add("on");
+const close=id=>document.getElementById(id).classList.remove("on");
+document.querySelectorAll(".screen [data-close]").forEach(b=>b.onclick=()=>b.closest(".screen").classList.remove("on"));
+addEventListener("keydown",e=>{ if(e.key!=="Escape") return; if(sheet.classList.contains("on")) return hideSheet();
+  const t=[...document.querySelectorAll(".screen.on")].filter(x=>x.id!=="s-onb").pop(); t?.classList.remove("on"); });
+
+function openList(){ renderList(); open("s-list"); }
+function renderList(){
+  const list=around().sort(ui.sort==="kaina"?(a,b)=>a.you-b.you:(a,b)=>a.dist-b.dist);
+  document.getElementById("list-h").innerHTML=`${fuelIcon(st.fuel,22)} ${st.radius} km<svg class="i" viewBox="0 0 24 24"><path d="M6 9l6 6 6-6"/></svg>`;
+  document.querySelectorAll("#s-list [data-sort]").forEach(b=>b.setAttribute("aria-pressed",b.dataset.sort===ui.sort));
+  document.getElementById("rows").innerHTML=list.map((x,i)=>`<button class="r ${i===0&&ui.sort==="kaina"?"first":""}" data-id="${x.s.id}">
+    ${logo(x.s,40)}<b>${esc(x.s.b)}</b><small>${K(x.dist)} · ${esc(street(x.s.a))}</small><span class="board">${x.d?'<i class="dot" title="su tavo nuolaida"></i>':""}${P(x.you)}</span></button>`).join("");
+}
+document.querySelectorAll("#s-list [data-sort]").forEach(b=>b.onclick=()=>{ui.sort=b.dataset.sort;renderList()});
+document.getElementById("list-h").onclick=pickRadius;
+document.getElementById("rows").onclick=e=>{const r=e.target.closest("[data-id]"); if(r) openStation(+r.dataset.id)};
+
+function openStation(id){ ui.fuelView=st.fuel; renderStation(id); open("s-station"); document.querySelector("#s-station .content").scrollTop=0; }
+function renderStation(id){
+  const s=S[id], f=ui.fuelView, p=price(s,f), n=netOf(s);
+  const all=S.map(x=>x.p[f]).filter(Boolean).sort((a,b)=>a-b);
+  let body="";
+  if(p){
+    const lo=all[0],hi=all.at(-1),pos=Math.max(0,Math.min(100,(p.you-lo)/(hi-lo)*100)), cheaper=Math.min(99,Math.floor(all.filter(v=>v>p.you).length/all.length*100));
+    body=`<div class="big board">${P(p.you)}<small>€/l</small></div>
+      <div class="calc">${p.d?`<s>${P(p.cash)}</s><span class="chip">−${CT(p.d.ct)} ct</span><span>${esc(cardOf(p.d.r.card).name)}</span>`:`<span>Kasos kaina · atnaujinta ${s.t[f]}</span>`}</div>
+      <div class="fuels" role="group" aria-label="Degalai">${Object.keys(FUEL).map(k=>{const q=price(s,k);return `<button data-fv="${k}" aria-pressed="${k===f}"><span class="k">${fuelIcon(k,18)}${k==="benzinas_95"?"Benzinas":FUEL[k]}</span><span class="board">${q?P(q.you):"—"}</span></button>`}).join("")}</div>
+      <div class="scale"><p>Pigiau nei <b>${cheaper} %</b> Lietuvos degalinių</p><div class="line"><span class="knob" style="left:${pos}%"></span></div><div class="ends"><span>${P(lo)}</span><span>${P(hi)}</span></div></div>
+      <a class="cta sun" href="${navUrl(s)}" target="_blank" rel="noopener">Vesti · ${K(km(ui.me,s))}</a>
+      <p class="more">${st.tank} l bakas — ${E(p.you*st.tank)}${p.d?`. Tavo nuolaida sutaupo ${E(p.d.ct/100*st.tank)}`:""}.</p>`;
+  } else body=`<p class="lead" style="margin-top:20px">Šioje degalinėje ${FUEL[f].toLowerCase()} kainos nepateikta.</p>`;
+  document.getElementById("station").innerHTML=`
+    <div class="d-brand">${logo(s,40)}${esc(s.b)}</div>
+    <h1 class="title" style="margin-top:12px">${esc(street(s.a))}</h1><div class="addr">${esc(s.a.split(",")[0])}</div>${body}`;
+  document.querySelectorAll("#station [data-fv]").forEach(b=>b.onclick=()=>{ui.fuelView=b.dataset.fv;renderStation(id)});
+}
+
+/* ================= wallet ================= */
+function weekBest(cards){ // best ct the user can get on each weekday (network-wide rules only)
+  return WEEK.map(d=>{let b=null; for(const r of RULES){ if(!cards.has(r.card)||r.station||(r.days&&!r.days.includes(d))||(r.until&&TODAY>r.until)) continue; if(!b||r.ct>b.ct) b=r; } return {d,b}});
+}
+const maxCt=id=>Math.max(...RULES.filter(r=>r.card===id).map(r=>r.ct));
+function cardTile(c){
+  return `<button class="cc" data-card="${c.id}" aria-pressed="${st.cards.includes(c.id)}" style="--c:${NETS[c.net].color}">
+    <span class="tick"></span><span class="net">${NETS[c.net].name}</span><b>${esc(c.name)}</b>
+    <span class="board">iki −${CT(maxCt(c.id))}<small> ct</small></span></button>`;
+}
+function walletBody(){
+  const wk=weekBest(mine());
+  return `<h1 class="title">Mano kortelės</h1>
+    <p class="lead">Pažymėk, kokias turi. Kainos žemėlapyje persiskaičiuos tau.</p>
+    ${st.cards.length?`<div class="week" aria-label="Tavo didžiausia nuolaida kiekvieną savaitės dieną">${wk.map(({d,b})=>`<div class="${d===DOW?"now":""} ${b?"":"zero"}"><span class="d">${DAY[d]}</span><span class="board">${b?CT(b.ct):"0"}</span><small>${b?NETS[b.net].name.split(" ")[0]:"—"}</small></div>`).join("")}</div>`:`<div style="height:24px"></div>`}
+    <div class="sect"><h3>Kortelės</h3><span>Ilgai paspausk — sąlygos</span></div>
+    <div class="cards">${CARDS.map(cardTile).join("")}</div>
+    <p class="more">Nuolaidos nesumuojamos — visada taikome didžiausią. Sąlygos patikrintos 2026-10-07; tinklai jas gali keisti.</p>`;
+}
+function renderWallet(){ const c=document.querySelector("#s-wallet .content"), y=c.scrollTop; document.getElementById("wallet").innerHTML=walletBody(); c.scrollTop=y; }
+function bindCards(root,onChange){ // tap = toggle, long-press / right-click = conditions
+  let timer=null, long=false;
+  root.addEventListener("pointerdown",e=>{const t=e.target.closest("[data-card]"); if(!t) return; long=false; timer=setTimeout(()=>{long=true;showRules(t.dataset.card)},480)});
+  ["pointerup","pointerleave","pointercancel"].forEach(ev=>root.addEventListener(ev,()=>clearTimeout(timer)));
+  root.addEventListener("contextmenu",e=>{const t=e.target.closest("[data-card]"); if(t){e.preventDefault();clearTimeout(timer);showRules(t.dataset.card)}});
+  root.addEventListener("click",e=>{const t=e.target.closest("[data-card]"); if(!t||long) return;
+    const id=t.dataset.card; st.cards=st.cards.includes(id)?st.cards.filter(x=>x!==id):[...st.cards,id]; save(); onChange();});
+}
+document.getElementById("open-wallet").onclick=()=>{renderWallet();open("s-wallet")};
+bindCards(document.getElementById("wallet"),()=>{renderWallet();reframe()});
+
+/* ================= sheet ================= */
+const sheet=document.getElementById("sheet"), sheetIn=document.getElementById("sheet-in");
+const showSheet=html=>{sheetIn.innerHTML=html;sheet.classList.add("on")};
+const hideSheet=()=>sheet.classList.remove("on");
+sheet.onclick=e=>{if(e.target===sheet||e.target.closest("[data-hide]")) hideSheet()};
+function showRules(id){
+  const c=cardOf(id);
+  showSheet(`<span class="lbl">${NETS[c.net].name}</span><h2>${esc(c.name)}</h2>
+    ${RULES.filter(r=>r.card===id).map(r=>`<div class="rule"><span class="board">−${CT(r.ct)}<small style="font-size:14px"> ct</small></span><div><b>${r.t}</b><small>${esc(r.c)}</small>${r.ok?"":`<span class="q">Akcijos puslapis nepasiekiamas — tikriname</span>`}<small><a href="${r.src}" target="_blank" rel="noopener" style="text-decoration:underline">Šaltinis</a></small></div></div>`).join("")}
+    <button class="cta" data-hide style="margin-top:12px">Gerai</button>`);
+}
+document.getElementById("about-btn").onclick=()=>showSheet(`<span class="lbl">Kaip skaičiuojame</span><h2>Kasos kaina − tavo nuolaida</h2>
+  <p>Kiekvieną darbo dieną surenkame visų Lietuvos degalinių kainas. Tai kasos kainos, be nuolaidų.</p>
+  <p>Iš jų atimame didžiausią tau tą dieną toje degalinėje galiojančią nuolaidą. Nuolaidos nesumuojamos — kaip ir kasoje.</p>
+  <p>„Pilk čia“ žiūri ne tik į kainą, bet ir į kelią: ${st.tank} l bakas plius degalai, sudeginti važiuojant iki degalinės ir atgal.</p>
+  <button class="cta" data-hide style="margin-top:8px">Supratau</button>`);
+
+/* ================= onboarding: one question per screen ================= */
+// 0 welcome · 1 fuel · 2 networks · 3 cards (only from chosen networks) · 4 your price today
+let ostep=0; const onets=new Set();
+const hint=c=>RULES.filter(r=>r.card===c.id).map(r=>`−${CT(r.ct)} ct ${r.t.toLowerCase()}`).join(" · ");
+function goOnb(i){ ostep=i; renderOnb(); document.querySelector("#s-onb .content").scrollTop=0; }
+function finishOnb(){ st.onboarded=true; save(); close("s-onb"); reframe(); }
+function renderOnb(){
+  const o=document.getElementById("onb"), top=document.getElementById("onb-top"), next=document.getElementById("onb-next"), live=document.getElementById("onb-live");
+  top.innerHTML=ostep>=1&&ostep<=3?`<button class="back" id="onb-back" aria-label="Atgal"><svg class="i" viewBox="0 0 24 24"><path d="M15 6l-6 6 6 6"/></svg></button>
+    <div class="prog" aria-label="Klausimas ${ostep} iš 3">${[1,2,3].map(i=>`<i class="${i<=ostep?"on":""}"></i>`).join("")}</div><button class="skip" id="onb-skip">Praleisti</button>`:"";
+  live.innerHTML=""; next.hidden=false;
+  if(ostep===0){
+    o.innerHTML=`<div class="hello"><div class="mark">bakas<i>.</i></div>
+      <div class="demo"><s class="board">1,949</s><span class="board"><span>1,849</span></span></div>
+      <h1 class="title" style="font-size:42px">Degalų kainos — su tavo nuolaidomis.</h1>
+      <p class="lead">Trys klausimai — ir pamatysi, kiek iš tikrųjų mokėtum.</p>
+      <div class="facts"><span><b>${S.length}</b>degalinės</span><span><b>kasdien</b>atnaujinama</span><span><b>${CARDS.length}</b>kortelių</span></div></div>`;
+    next.textContent="Pradėti";
+  } else if(ostep===1){
+    o.innerHTML=`<div class="q"><h1 class="title">Ką pili?</h1><p class="lead">Šalia — vidutinė šiandienos kaina Lietuvoje.</p>
+      <div class="opts" role="radiogroup" aria-label="Degalai">${Object.keys(FUEL).map(k=>{const ps=S.map(s=>s.p[k]).filter(Boolean),avg=ps.reduce((a,b)=>a+b,0)/ps.length;
+        return `<button class="opt one" role="radio" data-fuel="${k}" aria-pressed="${k===st.fuel}" aria-checked="${k===st.fuel}">${fuelIcon(k,32)}<span class="nm">${k==="benzinas_95"?"95 benzinas":FUEL[k]}</span><span class="board">${P(avg)}<small>€</small></span></button>`}).join("")}</div></div>`;
+    next.hidden=true;
+  } else if(ostep===2){
+    o.innerHTML=`<div class="q"><h1 class="title">Kur dažniausiai pili?</h1><p class="lead">Galima pasirinkti kelis — parodysime tik jų korteles.</p>
+      <div class="opts">${Object.keys(NETS).map(n=>`<button class="opt" data-net="${n}" aria-pressed="${onets.has(n)}"><span class="sq" style="background:${NETS[n].color}"></span><span class="nm">${NETS[n].name}<small>${S.filter(s=>netOf(s)===n).length} degalinės Lietuvoje</small></span><span class="chk"></span></button>`).join("")}</div></div>`;
+    next.textContent=onets.size?"Toliau":"Visur, kur pigiau";
+  } else if(ostep===3){
+    const list=CARDS.filter(c=>!onets.size||onets.has(c.net));
+    o.innerHTML=`<div class="q"><h1 class="title">Kokias korteles turi?</h1><p class="lead">Ilgai paspausk — pamatysi sąlygas.</p>
+      <div class="opts">${list.map(c=>`<button class="opt" data-card="${c.id}" aria-pressed="${st.cards.includes(c.id)}"><span class="minicard" style="--c:${NETS[c.net].color}"></span><span class="nm">${esc(c.name)}<small>${esc(hint(c))}</small></span><span class="chk"></span></button>`).join("")}</div></div>`;
+    const n=around().filter(x=>x.d).length;
+    live.innerHTML=st.cards.length?`Šalia tavęs pigiau bus <b>${n}</b> degalinėse.`:"";
+    next.textContent=st.cards.length?"Toliau":"Neturiu nė vienos";
+  } else {
+    const list=around(), x=list.slice().sort((a,b)=>a.cost-b.cost)[0], n=list.filter(y=>y.d).length;
+    o.innerHTML=x?`<div class="reveal q"><span class="lbl">${st.cards.length?"Tavo kaina šiandien":"Geriausia kaina šalia"}</span>
+      <div class="huge board"><span>${P(x.you)}</span></div>
+      <div class="calc">${x.d?`<s>${P(x.cash)}</s><span class="chip">−${CT(x.d.ct)} ct</span><span>${esc(cardOf(x.d.r.card).name)}</span>`:`<span>${st.cards.length?"Čia pigiau net be nuolaidos":FUEL[st.fuel]+" · kasos kaina"}</span>`}</div>
+      <div class="who">${logo(x.s,48)}<div><h2>${esc(x.s.b)}</h2><div class="where">${esc(street(x.s.a))} · ${K(x.dist)} nuo Vilniaus centro</div></div></div>
+      <p class="sum">${st.cards.length?`Su tavo kortelėmis pigiau <b>${n} iš ${list.length}</b> degalinių per ${st.radius} km.${(()=>{const y=x.d?null:list.filter(z=>z.d).sort((p,q)=>p.cost-q.cost)[0];return y?` Geriausia su nuolaida — <b>${esc(y.s.b)}</b>, ${esc(street(y.s.a))}: <b>${P(y.you)}</b>.`:""})()}`:`Korteles pridėsi bet kada — paspausk kortelės ženklą viršuje.`}</p></div>`
+      :`<div class="reveal q"><h1 class="title">Viskas paruošta</h1></div>`;
+    next.textContent="Rodyti žemėlapį";
+  }
+  document.getElementById("onb-back")?.addEventListener("click",()=>goOnb(ostep-1));
+  document.getElementById("onb-skip")?.addEventListener("click",finishOnb);
+}
+const onbEl=document.getElementById("onb");
+let lpTimer=null, longPressed=false; // long-press a card row -> conditions
+onbEl.addEventListener("pointerdown",e=>{const c=e.target.closest("[data-card]"); longPressed=false; if(!c) return; lpTimer=setTimeout(()=>{longPressed=true;showRules(c.dataset.card)},480)});
+["pointerup","pointerleave","pointercancel"].forEach(ev=>onbEl.addEventListener(ev,()=>clearTimeout(lpTimer)));
+onbEl.addEventListener("contextmenu",e=>{const c=e.target.closest("[data-card]"); if(c){e.preventDefault();clearTimeout(lpTimer);showRules(c.dataset.card)}});
+onbEl.addEventListener("click",e=>{
+  const f=e.target.closest("[data-fuel]"), n=e.target.closest("[data-net]"), c=e.target.closest("[data-card]");
+  if(f){ st.fuel=f.dataset.fuel; save(); renderOnb(); setTimeout(()=>goOnb(2),260); }
+  else if(n){ const id=n.dataset.net; onets.has(id)?onets.delete(id):onets.add(id);
+    st.cards=st.cards.filter(cid=>!onets.size||onets.has(cardOf(cid).net)); save(); renderOnb(); }
+  else if(c&&!longPressed){ const id=c.dataset.card; st.cards=st.cards.includes(id)?st.cards.filter(x=>x!==id):[...st.cards,id]; save(); renderOnb(); }
+});
+document.getElementById("onb-next").onclick=()=>ostep<4?goOnb(ostep+1):finishOnb();
+
+/* ================= boot ================= */
+renderPick();
+if(!st.onboarded){ renderOnb(); open("s-onb"); }
+</script>
+</body>
+</html>

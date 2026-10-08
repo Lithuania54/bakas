@@ -1,0 +1,264 @@
+<!doctype html>
+<html lang="lt">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Bakas — prototipas</title>
+<link rel="stylesheet" href="https://unpkg.com/maplibre-gl@4.7.1/dist/maplibre-gl.css">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Manrope:wght@500;600;700;800&family=JetBrains+Mono:wght@600;700&display=swap">
+<style>
+:root{
+  --bg:#F6F4EF; --card:#FFFFFF; --ink:#15171C; --mute:#6B6F78; --line:#E6E2D8;
+  --amber:#F2A900; --amber-soft:#FFF4D6; --amber-ink:#7A4E00;
+  --cheap:#0E9F6E; --mid:#D9930B; --dear:#D93F44; --live:#2F6FEB;
+  --shadow:0 10px 30px rgba(20,20,30,.14); --r:18px;
+  --mono:"JetBrains Mono",ui-monospace,monospace;
+}
+@media (prefers-color-scheme:dark){:root{
+  --bg:#0F1115; --card:#181B21; --ink:#F2F0EA; --mute:#9AA0AA; --line:#2A2E36;
+  --amber-soft:#3A2C08; --amber-ink:#FFD36B; --shadow:0 10px 30px rgba(0,0,0,.5);
+}}
+*{box-sizing:border-box;margin:0}
+html,body{height:100%}
+body{background:var(--bg);color:var(--ink);font:500 15px/1.35 Manrope,system-ui,sans-serif;overflow:hidden;-webkit-font-smoothing:antialiased}
+button{font:inherit;color:inherit;border:0;background:none;cursor:pointer}
+.app{position:fixed;inset:0;display:flex;flex-direction:column}
+
+/* top bar */
+.top{position:absolute;z-index:5;left:0;right:0;top:0;padding:max(12px,env(safe-area-inset-top)) 16px 10px;
+  display:flex;flex-direction:column;gap:10px;pointer-events:none}
+.top>*{pointer-events:auto}
+.brandrow{display:flex;align-items:center;justify-content:space-between;gap:8px}
+.brand{display:flex;align-items:center;gap:8px;background:var(--card);padding:8px 14px 8px 10px;border-radius:999px;box-shadow:var(--shadow);font-weight:800;font-size:18px;letter-spacing:-.02em}
+.brand svg{width:22px;height:22px}
+.stamp{background:var(--card);border-radius:999px;box-shadow:var(--shadow);padding:8px 12px;font-size:12px;color:var(--mute);display:flex;gap:6px;align-items:center}
+.dot{width:8px;height:8px;border-radius:50%;background:var(--live);box-shadow:0 0 0 0 rgba(47,111,235,.6);animation:pulse 2s infinite}
+@keyframes pulse{70%{box-shadow:0 0 0 8px rgba(47,111,235,0)}100%{box-shadow:0 0 0 0 rgba(47,111,235,0)}}
+.seg{display:flex;background:var(--card);border-radius:14px;padding:4px;box-shadow:var(--shadow);align-self:flex-start}
+.seg button{padding:8px 16px;border-radius:10px;font-weight:800;font-size:15px;color:var(--mute);min-width:56px}
+.seg button[aria-pressed=true]{background:var(--ink);color:var(--bg)}
+
+#map{position:absolute;inset:0}
+.locbtn{position:absolute;z-index:4;right:16px;width:46px;height:46px;border-radius:14px;background:var(--card);box-shadow:var(--shadow);display:grid;place-items:center}
+.locbtn svg{width:22px;height:22px}
+
+/* map pills */
+.pill{font:700 13px/1 var(--mono);padding:6px 8px;border-radius:10px;color:#fff;white-space:nowrap;box-shadow:0 2px 8px rgba(0,0,0,.25);position:relative;cursor:pointer;display:flex;gap:5px;align-items:center;transform:translateY(-8px)}
+.pill::after{content:"";position:absolute;left:50%;bottom:-5px;margin-left:-5px;border:5px solid transparent;border-bottom:0;border-top-color:inherit}
+.pill .b{font:800 10px/1 Manrope;opacity:.9;max-width:52px;overflow:hidden;text-overflow:ellipsis}
+.pill.c{background:var(--cheap);border-color:var(--cheap)} .pill.m{background:var(--mid);border-color:var(--mid)} .pill.d{background:var(--dear);border-color:var(--dear)}
+.pill.sel{outline:3px solid var(--ink);z-index:9}
+.pill .lv{width:6px;height:6px;border-radius:50%;background:#fff}
+.me{width:18px;height:18px;border-radius:50%;background:var(--live);border:3px solid #fff;box-shadow:0 0 0 6px rgba(47,111,235,.25)}
+
+/* sheet */
+.sheet{position:absolute;z-index:6;left:0;right:0;bottom:0;background:var(--card);border-radius:24px 24px 0 0;box-shadow:0 -8px 30px rgba(0,0,0,.15);
+  display:flex;flex-direction:column;max-height:78%;transition:max-height .3s ease;padding-bottom:env(safe-area-inset-bottom)}
+.sheet.peek{max-height:260px}
+.handle{padding:10px 0 4px;display:grid;place-items:center}
+.handle span{width:40px;height:5px;border-radius:9px;background:var(--line)}
+.sheet-body{overflow:auto;padding:4px 16px 16px}
+.hero{background:var(--amber-soft);border-radius:var(--r);padding:14px;display:grid;grid-template-columns:1fr auto;gap:4px 12px;cursor:pointer}
+.hero .k{font-size:12px;font-weight:800;color:var(--amber-ink);text-transform:uppercase;letter-spacing:.06em}
+.hero .n{font-size:17px;font-weight:800}
+.hero .a{font-size:13px;color:var(--mute)}
+.hero .p{grid-row:1/4;grid-column:2;text-align:right;align-self:center}
+.big{font:700 34px/1 var(--mono);letter-spacing:-.03em}
+.big small{font-size:15px;color:var(--mute)}
+.save{grid-column:1/3;margin-top:8px;font-size:14px;font-weight:700;display:flex;gap:8px;align-items:center}
+.save b{background:var(--cheap);color:#fff;padding:3px 8px;border-radius:8px;font-family:var(--mono);white-space:nowrap}
+.tools{display:flex;gap:5px;margin:14px 0 6px;align-items:center;overflow-x:auto;scrollbar-width:none}
+.tools .chip{flex:none}
+.chip{padding:7px 10px;border-radius:999px;border:1.5px solid var(--line);font-weight:700;font-size:13px}
+.chip[aria-pressed=true]{border-color:var(--ink);background:var(--ink);color:var(--bg)}
+.tools .sp{flex:1}
+.row{display:grid;grid-template-columns:auto 1fr auto;gap:12px;align-items:center;padding:12px 2px;border-bottom:1px solid var(--line);cursor:pointer}
+.rank{width:28px;height:28px;border-radius:9px;display:grid;place-items:center;font:700 13px var(--mono);color:#fff}
+.rank.c{background:var(--cheap)}.rank.m{background:var(--mid)}.rank.d{background:var(--dear)}
+.row .n{font-weight:800}
+.row .a{font-size:13px;color:var(--mute);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.row .pr{text-align:right;font:700 18px var(--mono)}
+.row .pr div{font:600 12px Manrope;color:var(--mute)}
+.live{display:inline-flex;gap:4px;align-items:center;color:var(--live);font-weight:800;font-size:11px;text-transform:uppercase;letter-spacing:.04em}
+.live::before{content:"";width:6px;height:6px;border-radius:50%;background:var(--live)}
+.delta{font:700 12px var(--mono)} .delta.neg{color:var(--cheap)} .delta.pos{color:var(--dear)}
+
+/* detail */
+.detail h2{font-size:22px;letter-spacing:-.02em;font-weight:800}
+.detail .a{color:var(--mute);margin:2px 0 14px}
+.fuels{display:grid;grid-template-columns:repeat(3,1fr);gap:8px}
+.fuel{border:1.5px solid var(--line);border-radius:14px;padding:10px}
+.fuel.on{border-color:var(--ink)}
+.fuel .t{font-size:12px;font-weight:800;color:var(--mute)}
+.fuel .v{font:700 20px var(--mono);margin:4px 0}
+.actions{display:flex;gap:8px;margin-top:14px}
+.btn{flex:1;padding:14px;border-radius:14px;font-weight:800;text-align:center;text-decoration:none}
+.btn.primary{background:var(--amber);color:#1b1300}
+.btn.ghost{border:1.5px solid var(--line);color:var(--ink)}
+.note{font-size:12px;color:var(--mute);margin-top:12px}
+
+@media (min-width:900px){
+  .sheet,.sheet.peek{left:16px;right:auto;top:150px;bottom:16px;width:400px;max-height:none;border-radius:24px}
+  .handle{display:none}
+}
+</style>
+</head>
+<body>
+<div class="app">
+  <div id="map" role="application" aria-label="Degalinių žemėlapis"></div>
+
+  <header class="top">
+    <div class="brandrow">
+      <div class="brand">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2.5c3.6 4.6 6.5 8.2 6.5 11.6A6.5 6.5 0 0 1 5.5 14.1C5.5 10.7 8.4 7.1 12 2.5Z" fill="#F2A900"/><path d="M9 14.5a3 3 0 0 0 3 3" stroke="#1b1300" stroke-width="1.8" stroke-linecap="round" fill="none"/></svg>
+        Bakas
+      </div>
+      <div class="stamp"><span class="dot"></span><span id="stamp">…</span></div>
+    </div>
+    <div class="seg" role="group" aria-label="Degalų rūšis">
+      <button data-f="benzinas_95" aria-pressed="true">95</button>
+      <button data-f="dyzelinas" aria-pressed="false">D</button>
+      <button data-f="snd" aria-pressed="false">SND</button>
+    </div>
+  </header>
+
+  <button class="locbtn" id="loc" aria-label="Mano vieta" style="top:132px">
+    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="12" cy="12" r="4"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3"/></svg>
+  </button>
+
+  <section class="sheet peek" id="sheet" aria-label="Degalinės">
+    <button class="handle" id="handle" aria-label="Išskleisti sąrašą"><span></span></button>
+    <div class="sheet-body" id="body"></div>
+  </section>
+</div>
+
+<script src="data.js"></script>
+<script src="https://unpkg.com/maplibre-gl@4.7.1/dist/maplibre-gl.js"></script>
+<script>
+const FUEL_LABEL={benzinas_95:"95 benzinas",dyzelinas:"Dyzelinas",snd:"SND (dujos)"};
+const TANK=40, CONS=7; // litrai pilant, l/100 km
+const S=LEA.stations.map((s,i)=>({...s,id:i}));
+let fuel="benzinas_95", me={y:54.6858,x:25.2877}, radius=10, sort="verta", selected=null, expanded=false;
+const fmt=(v,d=3)=>v.toFixed(d).replace(".",",");
+const km=(a,b)=>{const R=6371,r=Math.PI/180,dy=(b.y-a.y)*r,dx=(b.x-a.x)*r;const h=Math.sin(dy/2)**2+Math.cos(a.y*r)*Math.cos(b.y*r)*Math.sin(dx/2)**2;return 2*R*Math.asin(Math.sqrt(h))};
+const isLive=(s)=>s.t[fuel]&&s.t[fuel]>"10:00";
+let q1,q2,natAvg;
+function quantiles(){const p=S.map(s=>s.p[fuel]).filter(Boolean).sort((a,b)=>a-b);q1=p[Math.floor(p.length/3)];q2=p[Math.floor(p.length*2/3)];natAvg=p.reduce((a,b)=>a+b,0)/p.length}
+const tier=v=>v<=q1?"c":v<=q2?"m":"d";
+// "Tikroji kaina": bako kaina + kuras, sudegintas važiuojant iki degalinės ir atgal
+const trueCost=s=>s.p[fuel]*TANK+s.dist*2*CONS/100*s.p[fuel];
+
+function nearby(){
+  return S.filter(s=>s.p[fuel]).map(s=>({...s,dist:km(me,s)})).filter(s=>s.dist<=radius)
+    .sort(sort==="kaina"?(a,b)=>a.p[fuel]-b.p[fuel]:sort==="arti"?(a,b)=>a.dist-b.dist:(a,b)=>trueCost(a)-trueCost(b));
+}
+
+// ---------- map ----------
+const map=new maplibregl.Map({container:"map",style:"https://tiles.openfreemap.org/styles/positron",center:[me.x,me.y],zoom:12,attributionControl:{compact:true}});
+const meEl=document.createElement("div");meEl.className="me";
+const meMarker=new maplibregl.Marker({element:meEl}).setLngLat([me.x,me.y]).addTo(map);
+let pills=new Map();
+function geo(){return{type:"FeatureCollection",features:S.filter(s=>s.p[fuel]).map(s=>({type:"Feature",geometry:{type:"Point",coordinates:[s.x,s.y]},properties:{id:s.id,t:tier(s.p[fuel])}}))}}
+map.on("load",()=>{
+  map.addSource("st",{type:"geojson",data:geo()});
+  map.addLayer({id:"st",type:"circle",source:"st",maxzoom:10,paint:{
+    "circle-radius":["interpolate",["linear"],["zoom"],6,3.5,10,6],
+    "circle-color":["match",["get","t"],"c","#0E9F6E","m","#D9930B","#D93F44"],
+    "circle-stroke-color":"#fff","circle-stroke-width":1}});
+  map.on("click","st",e=>select(e.features[0].properties.id,true));
+});
+map.on("moveend",renderPills);
+function renderPills(){
+  const z=map.getZoom(), show=z>=10, b=map.getBounds(), keep=new Set();
+  if(show) for(const s of S){
+    const v=s.p[fuel]; if(!v||!b.contains([s.x,s.y])) continue;
+    keep.add(s.id);
+    let m=pills.get(s.id);
+    const html=`${isLive(s)?'<span class="lv" title="Atnaujinta gyvai"></span>':""}${z>=13?`<span class="b">${s.b}</span>`:""}${fmt(v)}`;
+    if(!m){const wrap=document.createElement("div");wrap.appendChild(document.createElement("div"));
+      wrap.addEventListener("click",ev=>{ev.stopPropagation();select(s.id,false)});
+      m=new maplibregl.Marker({element:wrap,anchor:"bottom"}).setLngLat([s.x,s.y]).addTo(map);pills.set(s.id,m)}
+    const el=m.getElement().firstChild;el.className=`pill ${tier(v)}${selected===s.id?" sel":""}`;el.innerHTML=html;
+    m.getElement().style.zIndex=selected===s.id?9:tier(v)==="c"?3:tier(v)==="m"?2:1;
+  }
+  for(const [id,m] of pills) if(!keep.has(id)){m.remove();pills.delete(id)}
+}
+
+// ---------- sheet ----------
+const body=document.getElementById("body"), sheet=document.getElementById("sheet");
+function setExpanded(v){expanded=v;sheet.classList.toggle("peek",!v)}
+document.getElementById("handle").onclick=()=>setExpanded(!expanded);
+
+function render(){
+  if(selected!==null) return renderDetail(S[selected]);
+  const list=nearby(), best=list[0];
+  const avg=list.length?list.reduce((a,s)=>a+s.p[fuel],0)/list.length:natAvg;
+  let h="";
+  if(best){
+    const save=(avg-best.p[fuel])*TANK-best.dist*2*CONS/100*best.p[fuel];
+    h+=`<div class="hero" data-id="${best.id}">
+      <div class="k">Geriausia per ${radius} km</div>
+      <div class="n">${best.b}</div>
+      <div class="a">${best.a.split(",").slice(1,2).join("")||best.a} · ${fmt(best.dist,1)} km ${isLive(best)?'· <span class="live">gyvai</span>':""}</div>
+      <div class="p"><div class="big">${fmt(best.p[fuel])}<small> €</small></div></div>
+      ${save>0.05?`<div class="save"><b>−${fmt(save,2)} €</b> pilant ${TANK} l, palyginus su vidurkiu šalia</div>`:""}
+    </div>`;
+  } else h+=`<div class="hero"><div class="n">Per ${radius} km degalinių nerasta</div></div>`;
+  h+=`<div class="tools">
+    ${[5,10,25].map(r=>`<button class="chip" data-r="${r}" aria-pressed="${r===radius}">${r} km</button>`).join("")}
+    <span class="sp"></span>
+    ${[["verta","Verta"],["kaina","Kaina"],["arti","Arti"]].map(([k,l])=>`<button class="chip" data-s="${k}" aria-pressed="${k===sort}">${l}</button>`).join("")}
+  </div>`;
+  h+=list.slice(0,60).map((s,i)=>{const d=s.p[fuel]-natAvg;return `<div class="row" data-id="${s.id}">
+    <div class="rank ${tier(s.p[fuel])}">${i+1}</div>
+    <div style="min-width:0"><div class="n">${s.b} ${isLive(s)?'<span class="live">gyvai '+s.t[fuel]+'</span>':""}</div><div class="a">${fmt(s.dist,1)} km · ${s.a}</div></div>
+    <div class="pr">${fmt(s.p[fuel])}<div class="delta ${d<0?"neg":"pos"}">${d<0?"−":"+"}${fmt(Math.abs(d))}</div></div>
+  </div>`}).join("");
+  h+=`<p class="note">Šaltinis: Lietuvos energetikos agentūra (LEA) ir degalines valdančios įmonės. Kainos — darbo dienų 10:00 duomenys; „gyvai“ pažymėtos degalinės kainas teikia dažniau. Lojalumo nuolaidos neįskaičiuotos. „Verta“ rūšiuoja pagal bako kainą su kelione iki degalinės ir atgal (${CONS} l/100 km).</p>`;
+  body.innerHTML=h;
+}
+function renderDetail(s){
+  const dist=km(me,s);
+  const ranks=Object.keys(FUEL_LABEL).map(f=>{const v=s.p[f];if(!v)return `<div class="fuel"><div class="t">${FUEL_LABEL[f]}</div><div class="v">—</div><div class="a">nepateikė</div></div>`;
+    const all=S.map(x=>x.p[f]).filter(Boolean),pct=Math.round(all.filter(x=>x<v).length/all.length*100);
+    return `<div class="fuel ${f===fuel?"on":""}"><div class="t">${FUEL_LABEL[f]}</div><div class="v">${fmt(v)}</div><div class="a" style="font-size:12px">pigiau nei ${100-pct}% LT · ${s.t[f]}</div></div>`}).join("");
+  const nav=/iPhone|iPad/.test(navigator.userAgent)?`maps://?daddr=${s.y},${s.x}`:`https://www.google.com/maps/dir/?api=1&destination=${s.y},${s.x}`;
+  body.innerHTML=`<div class="detail">
+    <h2>${s.b} ${isLive(s)?'<span class="live">gyvai</span>':""}</h2>
+    <div class="a">${s.a} · ${fmt(dist,1)} km<br>${s.c}</div>
+    <div class="fuels">${ranks}</div>
+    <div class="actions"><a class="btn primary" href="${nav}" target="_blank" rel="noopener">Vesti</a><button class="btn ghost" id="back">Atgal</button></div>
+    <p class="note">Bakas (${TANK} l ${FUEL_LABEL[fuel].toLowerCase()}): <b>${s.p[fuel]?fmt(s.p[fuel]*TANK,2)+" €":"—"}</b></p>
+  </div>`;
+  document.getElementById("back").onclick=()=>{selected=null;renderPills();render()};
+}
+function select(id,fly){
+  selected=id;setExpanded(true);
+  if(fly||map.getZoom()<12) map.easeTo({center:[S[id].x,S[id].y],zoom:Math.max(map.getZoom(),13)});
+  renderPills();render();
+}
+body.addEventListener("click",e=>{
+  const r=e.target.closest("[data-r]"),so=e.target.closest("[data-s]"),row=e.target.closest("[data-id]");
+  if(r){radius=+r.dataset.r;render()}
+  else if(so){sort=so.dataset.s;render()}
+  else if(row){select(+row.dataset.id,true)}
+});
+document.querySelectorAll(".seg button").forEach(b=>b.onclick=()=>{
+  fuel=b.dataset.f;document.querySelectorAll(".seg button").forEach(x=>x.setAttribute("aria-pressed",x===b));
+  quantiles();map.getSource("st")?.setData(geo());renderPills();render();
+});
+document.getElementById("loc").onclick=()=>{
+  if(!navigator.geolocation) return;
+  navigator.geolocation.getCurrentPosition(p=>{
+    me={y:p.coords.latitude,x:p.coords.longitude};meMarker.setLngLat([me.x,me.y]);
+    map.easeTo({center:[me.x,me.y],zoom:12});selected=null;render();
+  },()=>alert("Nepavyko nustatyti vietos — rodoma Vilniaus centre."));
+};
+const live=S.filter(s=>Object.values(s.t).some(t=>t>"10:00")).length;
+const [d,t]=LEA.updated.split(" ");
+document.getElementById("stamp").textContent=`${d.slice(5).replace("-",".")} ${t.slice(0,5)} · ${live} gyvai`;
+quantiles();render();renderPills();
+</script>
+</body>
+</html>

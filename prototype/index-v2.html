@@ -1,0 +1,726 @@
+<!doctype html>
+<html lang="lt">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Bakas — prototipas</title>
+<link rel="stylesheet" href="https://unpkg.com/maplibre-gl@4.7.1/dist/maplibre-gl.css">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap">
+<style>
+:root{
+  --frame:#E9EBEF; --bg:#F5F6F8; --surface:#FFFFFF; --ink:#0B0D12; --ink-2:#2B303B; --muted:#6B7385; --line:#E6E8EE;
+  --brand:#FFB000; --brand-ink:#1A1200; --brand-soft:#FFF5DB;
+  --you:#0E9F6E; --you-soft:#E3F6EE; --you-ink:#06734F;
+  --cheap:#0E9F6E; --mid:#C27803; --dear:#D6404A; --warn:#B45309; --warn-soft:#FFF1DC;
+  --live:#2563EB;
+  --shadow-1:0 1px 2px rgba(16,20,30,.06),0 4px 14px rgba(16,20,30,.08);
+  --shadow-2:0 12px 40px rgba(16,20,30,.18);
+  --r-lg:22px; --r-md:16px; --r-sm:12px;
+}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){
+  --frame:#05060A; --bg:#0B0D12; --surface:#141821; --ink:#F2F4F7; --ink-2:#C9CED8; --muted:#8A93A6; --line:#242A36;
+  --brand-soft:#2A2109; --you-soft:#0E2A20; --you-ink:#4ADE9C; --warn-soft:#2B1E0B; --warn:#F5A524;
+  --shadow-1:0 1px 2px rgba(0,0,0,.4),0 4px 14px rgba(0,0,0,.35); --shadow-2:0 12px 40px rgba(0,0,0,.6);
+}}
+*{box-sizing:border-box;margin:0;padding:0}
+html,body{height:100%}
+body{background:var(--frame);color:var(--ink);font:500 15px/1.4 Inter,system-ui,sans-serif;font-feature-settings:"tnum","cv11";-webkit-font-smoothing:antialiased;overflow:hidden}
+button,input{font:inherit;color:inherit}
+button{border:0;background:none;cursor:pointer}
+a{color:inherit}
+.num{font-variant-numeric:tabular-nums;letter-spacing:-.02em}
+svg.i{width:20px;height:20px;flex:none;stroke:currentColor;fill:none;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
+
+/* ---------- phone frame ---------- */
+.app{position:relative;height:100dvh;max-width:440px;margin:0 auto;background:var(--bg);overflow:hidden;display:flex;flex-direction:column}
+@media (min-width:600px){
+  body{display:grid;place-items:center}
+  .app{width:420px;height:min(880px,96dvh);border-radius:40px;box-shadow:var(--shadow-2);border:1px solid var(--line)}
+}
+.views{position:relative;flex:1;min-height:0}
+.view{position:absolute;inset:0;display:none}
+.view.on{display:block}
+.scroll{overflow-y:auto;height:100%;padding:20px 16px 32px;scrollbar-width:none}
+
+/* ---------- tab bar ---------- */
+.tabbar{display:flex;background:var(--surface);border-top:1px solid var(--line);padding:6px 8px calc(6px + env(safe-area-inset-bottom));position:relative;z-index:20}
+.tabbar button{flex:1;display:flex;flex-direction:column;align-items:center;gap:3px;padding:6px 0;font-size:11px;font-weight:600;color:var(--muted);border-radius:12px}
+.tabbar button[aria-selected=true]{color:var(--ink)}
+.tabbar .badge{position:absolute;top:-5px;left:14px;background:var(--you);color:#fff;font-size:10px;font-weight:800;border-radius:9px;padding:1px 5px}
+.tabbar .ic{position:relative}
+
+/* ---------- map view ---------- */
+#map{position:absolute;inset:0}
+.maplibregl-ctrl-attrib{font-size:10px}
+.overlay{position:absolute;left:0;right:0;top:0;padding:max(14px,env(safe-area-inset-top)) 14px 0;z-index:5;pointer-events:none;display:flex;flex-direction:column;gap:10px}
+.overlay>*{pointer-events:auto}
+.bar{display:flex;align-items:center;gap:8px}
+.logo{display:flex;align-items:center;gap:8px;font-weight:800;font-size:19px;letter-spacing:-.03em;background:var(--surface);border-radius:14px;padding:8px 12px 8px 8px;box-shadow:var(--shadow-1)}
+.logo .mk{width:26px;height:26px;border-radius:8px;background:var(--brand);display:grid;place-items:center}
+.status{flex:1;min-width:0;background:var(--surface);border-radius:14px;padding:7px 12px;box-shadow:var(--shadow-1);font-size:12px;line-height:1.25}
+.status b{display:block;font-size:13px;color:var(--ink)}
+.status span{color:var(--muted);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;display:block}
+.ibtn{width:42px;height:42px;border-radius:14px;background:var(--surface);box-shadow:var(--shadow-1);display:grid;place-items:center;flex:none}
+.seg{display:flex;background:var(--surface);border-radius:14px;padding:4px;box-shadow:var(--shadow-1);gap:2px}
+.seg button{flex:1;padding:9px 0;border-radius:10px;font-weight:700;font-size:14px;color:var(--muted)}
+.seg button[aria-pressed=true]{background:var(--ink);color:var(--bg)}
+.today{display:flex;gap:8px;overflow-x:auto;scrollbar-width:none;margin:0 -14px;padding:0 14px 6px}
+.deal{flex:none;display:flex;align-items:center;gap:8px;background:var(--surface);border-radius:12px;padding:7px 10px 7px 7px;box-shadow:var(--shadow-1);font-size:12px;font-weight:600;color:var(--ink-2);text-align:left}
+.deal .amt{background:var(--ink);color:var(--bg);border-radius:8px;padding:3px 6px;font-weight:800;font-size:12px}
+.deal.own .amt{background:var(--you);color:#fff}
+.deal small{display:block;color:var(--muted);font-weight:500;font-size:11px}
+
+/* ---------- sheet ---------- */
+.sheet{position:absolute;left:0;right:0;bottom:0;z-index:10;background:var(--surface);border-radius:26px 26px 0 0;box-shadow:0 -10px 40px rgba(16,20,30,.16);display:flex;flex-direction:column;height:252px;transition:height .32s cubic-bezier(.2,.8,.2,1)}
+.sheet.open{height:84%}
+.grab{padding:10px 0 6px;display:grid;place-items:center;flex:none;width:100%}
+.grab i{width:38px;height:5px;border-radius:9px;background:var(--line)}
+.sheet .body{overflow-y:auto;padding:0 16px 20px;flex:1;scrollbar-width:none}
+
+.hero{border-radius:var(--r-lg);padding:14px 14px 12px;background:var(--brand-soft);cursor:pointer;display:grid;grid-template-columns:1fr auto;gap:2px 12px}
+.eyebrow{font-size:11px;font-weight:800;letter-spacing:.08em;text-transform:uppercase;color:var(--muted)}
+.hero .eyebrow{color:var(--warn)}
+.hero h3{font-size:18px;font-weight:800;letter-spacing:-.02em;margin-top:2px;display:flex;gap:8px;align-items:center}
+.hero .sub{font-size:13px;color:var(--muted)}
+.hero .pr{grid-column:2;grid-row:1/4;text-align:right;align-self:center}
+.big{font-size:34px;font-weight:800;letter-spacing:-.04em;line-height:1}
+.big small{font-size:15px;font-weight:600;color:var(--muted);margin-left:2px}
+.was{font-size:13px;color:var(--muted);text-decoration:line-through;margin-top:3px}
+.hero .foot{grid-column:1/3;display:flex;gap:6px;flex-wrap:wrap;margin-top:10px}
+.tag{display:inline-flex;align-items:center;gap:4px;border-radius:8px;padding:3px 7px;font-size:12px;font-weight:700;white-space:nowrap}
+.tag.you{background:var(--you-soft);color:var(--you-ink)}
+.tag.save{background:var(--you);color:#fff}
+.tag.ink{background:var(--ink);color:var(--bg)}
+.tag.ghost{background:var(--bg);color:var(--muted)}
+.tag.warn{background:var(--warn-soft);color:var(--warn)}
+.tag.live{color:var(--live);padding:0;font-size:11px;text-transform:uppercase;letter-spacing:.04em}
+.tag.live::before{content:"";width:6px;height:6px;border-radius:50%;background:var(--live)}
+
+.tools{display:flex;align-items:center;justify-content:space-between;gap:8px;margin:16px 0 4px}
+.mini{display:flex;background:var(--bg);border-radius:10px;padding:3px}
+.mini button{padding:6px 10px;border-radius:8px;font-size:12px;font-weight:700;color:var(--muted)}
+.mini button[aria-pressed=true]{background:var(--surface);color:var(--ink);box-shadow:var(--shadow-1)}
+
+.row{display:grid;grid-template-columns:34px 1fr auto;gap:12px;align-items:center;padding:12px 0;border-bottom:1px solid var(--line);cursor:pointer}
+.row:last-of-type{border-bottom:0}
+.rk{width:34px;height:34px;border-radius:11px;display:grid;place-items:center;font-weight:800;font-size:13px;color:#fff}
+.c{background:var(--cheap)} .m{background:var(--mid)} .d{background:var(--dear)}
+.row .t{font-weight:700;display:flex;gap:6px;align-items:center}
+.row .s{font-size:12.5px;color:var(--muted);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.row .p{text-align:right}
+.row .p b{font-size:19px;font-weight:800;letter-spacing:-.03em;display:block}
+.row .p .was{margin-top:0;font-size:12px}
+.row .why{margin-top:4px}
+.note{font-size:12px;color:var(--muted);margin-top:14px;line-height:1.5}
+
+/* detail */
+.back{display:flex;align-items:center;gap:4px;font-weight:700;font-size:14px;color:var(--muted);margin:2px 0 10px}
+.detail h2{font-size:24px;font-weight:800;letter-spacing:-.03em;display:flex;gap:8px;align-items:center}
+.detail .addr{color:var(--muted);font-size:13.5px;margin:2px 0 14px}
+.fuels{display:grid;grid-template-columns:repeat(3,1fr);gap:8px}
+.fuel{border:1.5px solid var(--line);border-radius:var(--r-md);padding:10px}
+.fuel.on{border-color:var(--ink)}
+.fuel .k{font-size:11px;font-weight:700;color:var(--muted)}
+.fuel b{display:block;font-size:19px;font-weight:800;letter-spacing:-.03em;margin:3px 0 1px}
+.fuel .was,.fuel .sm{margin:0;font-size:11.5px;color:var(--muted)}
+.receipt{background:var(--bg);border-radius:var(--r-md);padding:12px 14px;margin-top:12px}
+.receipt .ln{display:flex;justify-content:space-between;gap:10px;padding:4px 0;font-size:14px}
+.receipt .ln.tot{border-top:1.5px dashed var(--line);margin-top:4px;padding-top:8px;font-weight:800;font-size:16px}
+.minus{color:var(--you-ink);font-weight:700}
+.others{margin-top:12px}
+.others .o{display:flex;justify-content:space-between;align-items:center;gap:8px;padding:9px 0;border-bottom:1px solid var(--line);font-size:13.5px}
+.others .o:last-child{border-bottom:0}
+.actions{display:flex;gap:8px;margin-top:14px}
+.btn{flex:1;display:flex;align-items:center;justify-content:center;gap:8px;padding:14px;border-radius:14px;font-weight:800;text-decoration:none;font-size:15px}
+.btn.primary{background:var(--brand);color:var(--brand-ink)}
+.btn.dark{background:var(--ink);color:var(--bg)}
+
+/* ---------- deals & cards views ---------- */
+.h1{font-size:28px;font-weight:800;letter-spacing:-.035em;line-height:1.1}
+.lead{color:var(--muted);margin:8px 0 18px;font-size:14.5px}
+.lead b{color:var(--ink)}
+.panel{background:var(--surface);border-radius:var(--r-lg);padding:16px;box-shadow:var(--shadow-1);margin-bottom:14px}
+.panel h3{font-size:16px;font-weight:800;letter-spacing:-.02em;margin-bottom:2px}
+.panel .sub{font-size:13px;color:var(--muted);margin-bottom:12px}
+.how{display:grid;grid-template-columns:1fr auto 1fr auto 1fr;align-items:center;gap:6px;text-align:center}
+.how div{background:var(--bg);border-radius:var(--r-sm);padding:10px 4px}
+.how b{display:block;font-size:17px;font-weight:800;letter-spacing:-.03em}
+.how small{font-size:11px;color:var(--muted);font-weight:600}
+.how .op{font-weight:800;color:var(--muted)}
+.how .res{background:var(--you-soft)} .how .res b{color:var(--you-ink)}
+
+.week{width:100%;border-collapse:separate;border-spacing:3px;font-size:12px}
+.week th{font-size:11px;font-weight:700;color:var(--muted);padding:2px 0}
+.week th.now{color:var(--ink)}
+.week td{text-align:center;border-radius:8px;padding:7px 0;font-weight:800;background:var(--bg);color:var(--muted)}
+.week td.n{text-align:left;background:none;color:var(--ink);font-weight:700;padding-left:2px;white-space:nowrap}
+.week td.hi{background:var(--ink);color:var(--bg)}
+.week td.own{background:var(--you);color:#fff}
+.week td.now{outline:2px solid var(--brand);outline-offset:-2px}
+.legend{display:flex;gap:12px;font-size:11.5px;color:var(--muted);margin-top:10px;flex-wrap:wrap}
+.legend i{display:inline-block;width:10px;height:10px;border-radius:3px;margin-right:4px;vertical-align:-1px}
+
+.net{display:flex;align-items:center;gap:10px;margin:22px 0 8px}
+.net h3{font-size:17px;font-weight:800;letter-spacing:-.02em}
+.net span{font-size:12px;color:var(--muted)}
+.mono{width:36px;height:36px;border-radius:11px;display:grid;place-items:center;font-weight:800;font-size:14px;color:#fff;flex:none}
+.rule{display:grid;grid-template-columns:auto 1fr;gap:4px 14px;padding:14px;background:var(--surface);border-radius:var(--r-md);box-shadow:var(--shadow-1);margin-bottom:8px}
+.rule .amt{grid-row:1/4;font-size:22px;font-weight:800;letter-spacing:-.04em;min-width:56px}
+.rule .amt small{display:block;font-size:11px;color:var(--muted);font-weight:600;letter-spacing:0}
+.rule .ti{font-weight:700}
+.rule .cond{font-size:13px;color:var(--muted)}
+.rule .chips{display:flex;gap:5px;flex-wrap:wrap;margin-top:4px;align-items:center}
+.rule .chips a{font-size:12px;color:var(--muted);font-weight:600;text-decoration:none;margin-left:auto}
+.rule.mine{box-shadow:inset 0 0 0 2px var(--you),var(--shadow-1)}
+.daysim{display:flex;gap:4px;margin-top:8px}
+.daysim button{flex:1;padding:8px 0;border-radius:10px;background:var(--bg);font-weight:700;font-size:12px;color:var(--muted)}
+.daysim button[aria-pressed=true]{background:var(--ink);color:var(--bg)}
+
+/* card options */
+.copt{display:flex;align-items:center;gap:12px;padding:12px;border-radius:var(--r-md);background:var(--surface);box-shadow:var(--shadow-1);margin-bottom:8px;cursor:pointer;position:relative;transition:box-shadow .15s}
+.copt:has(input:checked){box-shadow:inset 0 0 0 2px var(--you),var(--shadow-1)}
+.copt .tx{flex:1;min-width:0}
+.copt .tx b{display:block;font-weight:700}
+.copt .tx small{display:block;font-size:12.5px;color:var(--muted)}
+.copt input{position:absolute;opacity:0;pointer-events:none}
+.tick{width:26px;height:26px;border-radius:50%;border:2px solid var(--line);display:grid;place-items:center;flex:none;transition:.15s}
+.tick svg{width:15px;height:15px;stroke:#fff;stroke-width:3;opacity:0}
+.copt input:checked~.tick{background:var(--you);border-color:var(--you)}
+.copt input:checked~.tick svg{opacity:1}
+.copt input:focus-visible~.tick{outline:2px solid var(--live);outline-offset:2px}
+.grp{font-size:12px;font-weight:800;letter-spacing:.06em;text-transform:uppercase;color:var(--muted);margin:16px 2px 8px}
+.advice .a{display:flex;align-items:center;gap:10px;padding:10px 0;border-bottom:1px solid var(--line)}
+.advice .a:last-child{border-bottom:0}
+.advice .a .tx{flex:1;font-size:13px;color:var(--muted)}
+.advice .a .tx b{display:block;color:var(--ink);font-size:14px}
+.set{display:flex;justify-content:space-between;align-items:center;padding:10px 0;border-bottom:1px solid var(--line);gap:10px}
+.set:last-child{border-bottom:0}
+.set label{font-weight:600}
+.set small{display:block;color:var(--muted);font-size:12px;font-weight:500}
+.set input[type=range]{width:110px;accent-color:var(--ink)}
+.set output{font-weight:800;min-width:44px;text-align:right}
+.switch{appearance:none;width:44px;height:26px;border-radius:13px;background:var(--line);position:relative;cursor:pointer;flex:none;transition:.15s}
+.switch::after{content:"";position:absolute;top:3px;left:3px;width:20px;height:20px;border-radius:50%;background:#fff;box-shadow:0 1px 3px rgba(0,0,0,.25);transition:.15s}
+.switch:checked{background:var(--you)} .switch:checked::after{left:21px}
+
+/* ---------- onboarding ---------- */
+.onb{position:absolute;inset:0;z-index:50;background:var(--bg);display:flex;flex-direction:column}
+.onb[hidden]{display:none}
+.onb .top{display:flex;justify-content:space-between;align-items:center;padding:max(16px,env(safe-area-inset-top)) 18px 0}
+.dots{display:flex;gap:6px}
+.dots i{width:22px;height:5px;border-radius:5px;background:var(--line)}
+.dots i.on{background:var(--ink)}
+.skip{font-weight:700;color:var(--muted);font-size:14px;padding:6px}
+.step{flex:1;overflow-y:auto;padding:24px 18px 16px;display:none;scrollbar-width:none}
+.step.on{display:block}
+.onb .foot{padding:12px 18px calc(16px + env(safe-area-inset-bottom))}
+.welcome{display:flex;flex-direction:column;min-height:100%;justify-content:center}
+.receiptart{background:var(--surface);border-radius:24px;box-shadow:var(--shadow-2);padding:18px;margin:8px 6px 30px;transform:rotate(-2deg)}
+.receiptart .ln{display:flex;justify-content:space-between;padding:5px 0;font-size:15px}
+.receiptart .ln.tot{border-top:1.5px dashed var(--line);margin-top:6px;padding-top:10px;font-size:22px;font-weight:800}
+.receiptart .hd{display:flex;align-items:center;gap:10px;margin-bottom:10px}
+.receiptart .hd small{display:block;color:var(--muted);font-size:12px}
+.display{font-size:34px;font-weight:800;letter-spacing:-.045em;line-height:1.05}
+.display em{font-style:normal;background:linear-gradient(transparent 62%,var(--brand) 62%)}
+.fuelpick{display:grid;gap:10px}
+.fp{display:flex;align-items:center;gap:14px;padding:16px;border-radius:var(--r-lg);background:var(--surface);box-shadow:var(--shadow-1);text-align:left}
+.fp[aria-pressed=true]{box-shadow:inset 0 0 0 2px var(--ink),var(--shadow-1)}
+.fp .ab{width:48px;height:48px;border-radius:14px;background:var(--bg);display:grid;place-items:center;font-weight:800;font-size:16px}
+.fp[aria-pressed=true] .ab{background:var(--ink);color:var(--bg)}
+.fp b{display:block;font-size:16px}
+.fp small{color:var(--muted)}
+.me{width:18px;height:18px;border-radius:50%;background:var(--live);border:3px solid #fff;box-shadow:0 0 0 7px rgba(37,99,235,.22)}
+</style>
+</head>
+<body>
+<div class="app" id="app">
+
+  <div class="views">
+    <!-- ================= MAP ================= -->
+    <section class="view on" id="v-map" aria-label="Kainos">
+      <div id="map"></div>
+      <div class="overlay">
+        <div class="bar">
+          <div class="logo"><span class="mk"><svg viewBox="0 0 24 24" width="16" height="16"><path d="M12 3c3.3 4.2 6 7.6 6 10.7A6 6 0 0 1 6 13.7C6 10.6 8.7 7.2 12 3Z" fill="#1A1200"/></svg></span>Bakas</div>
+          <div class="status"><b id="st-day">…</b><span id="st-upd">…</span></div>
+          <button class="ibtn" id="locate" aria-label="Mano vieta"><svg class="i" viewBox="0 0 24 24"><path d="M3 11l18-8-8 18-2-8-8-2z"/></svg></button>
+        </div>
+        <div class="seg" role="group" aria-label="Degalų rūšis" id="fuelseg">
+          <button data-f="benzinas_95">95 benzinas</button>
+          <button data-f="dyzelinas">Dyzelinas</button>
+          <button data-f="snd">Dujos</button>
+        </div>
+        <div class="today" id="today"></div>
+      </div>
+      <section class="sheet" id="sheet" aria-label="Degalinės">
+        <button class="grab" id="grab" aria-label="Išskleisti sąrašą"><i></i></button>
+        <div class="body" id="sbody"></div>
+      </section>
+    </section>
+
+    <!-- ================= DEALS ================= -->
+    <section class="view" id="v-deals" aria-label="Nuolaidos">
+      <div class="scroll" id="deals"></div>
+    </section>
+
+    <!-- ================= CARDS ================= -->
+    <section class="view" id="v-cards" aria-label="Mano kortelės">
+      <div class="scroll" id="cards"></div>
+    </section>
+  </div>
+
+  <nav class="tabbar" role="tablist">
+    <button role="tab" data-v="v-map" aria-selected="true"><span class="ic"><svg class="i" viewBox="0 0 24 24"><path d="M9 4 3 6v14l6-2 6 2 6-2V4l-6 2-6-2z"/><path d="M9 4v14M15 6v14"/></svg></span>Kainos</button>
+    <button role="tab" data-v="v-deals" aria-selected="false"><span class="ic"><svg class="i" viewBox="0 0 24 24"><path d="M20.6 13.4 13.4 20.6a2 2 0 0 1-2.8 0L3 13V3h10l7.6 7.6a2 2 0 0 1 0 2.8z"/><circle cx="8" cy="8" r="1.5"/></svg></span>Nuolaidos</button>
+    <button role="tab" data-v="v-cards" aria-selected="false"><span class="ic"><svg class="i" viewBox="0 0 24 24"><rect x="2" y="5" width="20" height="14" rx="3"/><path d="M2 10h20M6 15h4"/></svg><span class="badge" id="cardcount" hidden></span></span>Mano kortelės</button>
+  </nav>
+
+  <!-- ================= ONBOARDING ================= -->
+  <div class="onb" id="onb" hidden>
+    <div class="top"><div class="dots"><i></i><i></i><i></i></div><button class="skip" id="skip">Praleisti</button></div>
+    <div class="step" data-s="0">
+      <div class="welcome">
+        <div class="receiptart" aria-hidden="true">
+          <div class="hd"><span class="mono" style="background:#C8102E">V</span><div><b>VIADA</b><small>Vilnius, Ozo g. 12</small></div></div>
+          <div class="ln"><span>Kasos kaina (LEA)</span><span class="num">1,949 €/l</span></div>
+          <div class="ln"><span>VIADA Study</span><span class="minus num">−0,100</span></div>
+          <div class="ln tot"><span>Tavo kaina</span><span class="num">1,849 €/l</span></div>
+        </div>
+        <h1 class="display">Kaina, kurią <em>tu</em> iš tikrųjų mokėsi.</h1>
+        <p class="lead" style="margin-top:12px">Oficialios LEA kainos kiekvienoje Lietuvos degalinėje — su tavo nuolaidų kortelėmis jau įskaičiuotomis.</p>
+      </div>
+    </div>
+    <div class="step" data-s="1">
+      <h1 class="h1">Kokias korteles turi?</h1>
+      <p class="lead">Pažymėk visas — žemėlapyje matysi kainą su geriausia tau galiojančia nuolaida. Nuolaidos nesumuojamos, todėl visada parenkame didžiausią.</p>
+      <div id="onb-cards"></div>
+    </div>
+    <div class="step" data-s="2">
+      <h1 class="h1">Ką pili?</h1>
+      <p class="lead">Pakeisti galėsi bet kada.</p>
+      <div class="fuelpick" id="onb-fuel"></div>
+      <div class="panel" style="margin-top:14px">
+        <div class="set"><label for="o-tank">Pilu vienu kartu<small>Sutaupymą skaičiuosime šiam kiekiui</small></label><input type="range" id="o-tank" min="10" max="80" step="5"><output id="o-tank-v" class="num"></output></div>
+      </div>
+    </div>
+    <div class="foot"><button class="btn dark" id="next" style="width:100%">Pradėti</button></div>
+  </div>
+</div>
+
+<script src="data.js"></script>
+<script src="https://unpkg.com/maplibre-gl@4.7.1/dist/maplibre-gl.js"></script>
+<script>
+/* =====================================================================
+   DISCOUNT DATA — researched 2026-10-07 (see ../DISCOUNTS.md)
+   ===================================================================== */
+const NETS = {
+  viada: {name:"VIADA",            re:/Viada/i,            color:"#C8102E"},
+  ck:    {name:"Circle K",         re:/Circle K/i,         color:"#E8590C"},
+  neste: {name:"Neste",            re:/Neste/i,            color:"#0F7A3D"},
+  bp:    {name:"Baltic Petroleum", re:/Baltic Petroleum/i, color:"#1D4ED8"},
+  emsi:  {name:"EMSI",             re:/Emsi/i,             color:"#7C3AED"},
+};
+const CARDS = [
+  {id:"viadaplus",  net:"viada", short:"ViadaPLUS", name:"ViadaPLUS",                 who:"Kortelė arba VIADA programėlė"},
+  {id:"viadastudy", net:"viada", short:"Study", name:"VIADA Study",               who:"Studentams ir moksleiviams"},
+  {id:"seimos",     net:"viada", short:"Šeimos k.", name:"Šeimos kortelė",            who:"Daugiavaikėms šeimoms"},
+  {id:"pola",       net:"viada", short:"POLA", name:"POLA kortelė",              who:"Onkologiniams pacientams"},
+  {id:"ckextra",    net:"ck",    short:"extra", name:"Circle K extra",            who:"Circle K programėlė"},
+  {id:"aciu",       net:"ck",    short:"AČIŪ", name:"Maxima AČIŪ",               who:"Susieta su extra paskyra"},
+  {id:"neste",      net:"neste", short:"NESTE", name:"NESTE kortelė / programėlė",who:"Neste lojalumo programa"},
+  {id:"rimi",       net:"neste", short:"Mano RIMI", name:"Mano RIMI",                 who:"Partnerio kortelė"},
+  {id:"bp",         net:"bp",    short:"BP kortelė", name:"Baltic Petroleum kortelė",  who:"Perkama degalinėje"},
+  {id:"emsi",       net:"emsi",  short:"EMSI", name:"EMSI kortelė",              who:"Nemokama, aktyvuojama QR kodu"},
+  {id:"emsistud",   net:"emsi",  short:"EMSI stud.", name:"EMSI studento",             who:"Su LSP arba ISIC"},
+];
+// ct = ct/l off the LEA cash price. Discounts never stack: the biggest applicable one wins.
+// ok:false = found, but not confirmable on the network's own site today -> flagged "tikrinti".
+const RULES = [
+  {id:"viada-base",  net:"viada", card:"viadaplus", ct:3,   title:"ViadaPLUS lojalumas", cond:"−3 ct/l, o jei praėjusį mėnesį įsipylei >70 l — −3,5 ct/l.", ok:true, src:"https://www.viada.lt/korteles-ir-lojalumas/viadaplus-lojalumas/"},
+  {id:"viada-local", net:"viada", card:"viadaplus", ct:10,  station:"lk", title:"Lokali akcija", cond:"Kasdien, tik 35 pažymėtose VIADA degalinėse.", ok:true, src:"https://www.viada.lt/lokali-akcija/"},
+  {id:"viada-wkd",   net:"viada", card:"viadaplus", ct:10,  days:[6,0], hol:true, title:"Savaitgalio akcija", cond:"Šeštadieniais, sekmadieniais ir švenčių dienomis.", ok:false, src:"https://www.viada.lt/"},
+  {id:"viada-study", net:"viada", card:"viadastudy",ct:10,  title:"VIADA Study", cond:"Kasdien, visoms degalų rūšims (ir dujoms).", ok:true, src:"https://www.viada.lt/korteles-ir-lojalumas/study/"},
+  {id:"viada-seimos",net:"viada", card:"seimos",    ct:6,   title:"Šeimos kortelė", cond:"Kasdien, mokant grynaisiais ar banko kortele.", ok:true, src:"https://www.viada.lt/korteles-ir-lojalumas/partneriu-nuolaidu-korteles/"},
+  {id:"viada-pola",  net:"viada", card:"pola",      ct:10,  title:"POLA kortelė", cond:"Kasdien, visoms degalų rūšims.", ok:true, src:"https://www.viada.lt/korteles-ir-lojalumas/partneriu-nuolaidu-korteles/"},
+  {id:"ck-base",     net:"ck",    card:"ckextra",   ct:3.5, title:"extra lojalumas", cond:"Visada −3,5 ct/l; po 10 ir 20 apsilankymų per 90 d. nuolaida didėja.", ok:true, src:"https://www.circlek.lt/privatiems/extra"},
+  {id:"ck-wkd",      net:"ck",    card:"ckextra",   ct:10,  days:[5,6,0], until:"2026-11-04", title:"Savaitgalio premija", cond:"Penkt.–sekm. Aktyvuok premiją programėlėje ir mokėk programėle. Iki 11-04.", ok:true, src:"https://www.circlek.lt/10ct"},
+  {id:"ck-aciu",     net:"ck",    card:"aciu",      ct:3.5, byFuel:{snd:4.3}, title:"Maxima AČIŪ", cond:"−3,5 ct/l degalams, −4,3 ct/l dujoms.", ok:true, src:"https://www.circlek.lt/aciu"},
+  {id:"neste-wed",   net:"neste", card:"neste",     ct:7,   days:[3], title:"Nuolaidadienis", cond:"Trečiadieniais, su NESTE programėle ar kortele.", ok:false, src:"https://www.neste.lt/"},
+  {id:"neste-rimi",  net:"neste", card:"rimi",      ct:2.9, until:"2026-12-31", title:"Dviguba nauda", cond:"−2,9 ct/l iškart + 0,9 ct/l grįžta į Mano RIMI.", ok:true, src:"https://www.rimi.lt/mano-rimi/mano-rimi-lojalumo-programa/dviguba-nauda-neste-degalinese"},
+  {id:"bp-card",     net:"bp",    card:"bp",        ct:3,   exclude:"cp", title:"Nuolaidų kortelė", cond:"−3 ct/l. Negalioja CASH PRICE+ degalinėse.", ok:true, src:"https://balticpetroleum.lt/korteles-privatiems"},
+  {id:"emsi-card",   net:"emsi",  card:"emsi",      ct:3,   title:"Nuolaidų kortelė", cond:"−3 ct/l benzinui, dyzelinui ir dujoms.", ok:true, src:"https://emsi.lt/lojalumas/"},
+  {id:"emsi-stud",   net:"emsi",  card:"emsistud",  ct:3,   title:"Studento kortelė", cond:"−3 ct/l degalams ir −20 % kavai.", ok:true, src:"https://emsi.lt/lojalumas/"},
+];
+const HOLIDAYS = ["01-01","02-16","03-11","04-05","04-06","05-01","06-24","07-06","08-15","11-01","11-02","12-24","12-25","12-26"];
+const DOW_LONG = ["Sekmadienis","Pirmadienis","Antradienis","Trečiadienis","Ketvirtadienis","Penktadienis","Šeštadienis"];
+const DOW_SHORT = ["S","Pr","A","T","K","Pn","Š"];
+const WEEK = [1,2,3,4,5,6,0];
+const FUELS = {benzinas_95:{s:"95",l:"95 benzinas"}, dyzelinas:{s:"D",l:"Dyzelinas"}, snd:{s:"SND",l:"Dujos"}};
+const CONS = 7; // l/100 km, for the detour cost in "Verta"
+
+/* ===================== state ===================== */
+const S = LEA.stations.map((s,i)=>({...s,id:i}));
+const now = new Date();
+const TODAY = now.toISOString().slice(0,10);
+const state = {fuel:"benzinas_95", cards:[], tank:40, unverified:true, onboarded:false};
+try{ Object.assign(state, JSON.parse(localStorage.getItem("bakas.v2")||"{}")); }catch(e){}
+const save = ()=>{ try{ localStorage.setItem("bakas.v2", JSON.stringify(state)); }catch(e){} };
+const ui = {me:{y:54.6858,x:25.2877}, radius:10, sort:"verta", sel:null, open:false, dow:now.getDay(), simulated:false};
+
+/* ===================== helpers ===================== */
+const esc = s=>String(s??"").replace(/[&<>"]/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]));
+const fp = v=>v.toFixed(3).replace(".",",");
+const eur = v=>v.toFixed(2).replace(".",",")+" €";
+const kmf = v=>v.toFixed(1).replace(".",",")+" km";
+const ctf = c=>"−"+String(c).replace(".",",")+" ct";
+const km = (a,b)=>{const R=6371,r=Math.PI/180,dy=(b.y-a.y)*r,dx=(b.x-a.x)*r;const h=Math.sin(dy/2)**2+Math.cos(a.y*r)*Math.cos(b.y*r)*Math.sin(dx/2)**2;return 2*R*Math.asin(Math.sqrt(h))};
+const netOf = s=>Object.keys(NETS).find(k=>NETS[k].re.test(s.c));
+const street = a=>{const p=a.split(",");return (p.length>1?p[1]:p[0]).trim()};
+const isLive = (s,f)=>s.t[f]&&s.t[f]>"10:00";
+const cardSet = ()=>new Set(state.cards);
+const cardById = id=>CARDS.find(c=>c.id===id);
+const dayCtx = ()=>({dow:ui.dow, date:TODAY, hol:!ui.simulated && HOLIDAYS.includes(TODAY.slice(5))});
+const ctOf = (r,f)=>(r.byFuel&&r.byFuel[f])??r.ct;
+const daysTxt = ds=>{ // [5,6,0] -> "Pn–S", [6,0] -> "Š–S", [3] -> "T"
+  const idx=ds.map(d=>WEEK.indexOf(d)).sort((a,b)=>a-b);
+  const run=idx.every((v,i)=>!i||v===idx[i-1]+1);
+  return run&&idx.length>1?DOW_SHORT[WEEK[idx[0]]]+"–"+DOW_SHORT[WEEK[idx.at(-1)]]:idx.map(i=>DOW_SHORT[WEEK[i]]).join(", ");
+};
+
+function ruleApplies(r,s,f,day){
+  if(netOf(s)!==r.net) return false;
+  if(r.station && !s[r.station]) return false;
+  if(r.exclude && s[r.exclude]) return false;
+  if(r.days && !(r.days.includes(day.dow) || (r.hol&&day.hol))) return false;
+  if(r.until && day.date>r.until) return false;
+  if(!r.ok && !state.unverified) return false;
+  return true;
+}
+function bestRule(s,f,day,cards){
+  let b=null;
+  for(const r of RULES){
+    if(!cards.has(r.card) || !ruleApplies(r,s,f,day)) continue;
+    const c=ctOf(r,f); if(!b||c>b.ct) b={r,ct:c};
+  }
+  return b;
+}
+function priced(s,f,day,cards){
+  const cash=s.p[f]; if(!cash) return null;
+  const d=bestRule(s,f,day,cards);
+  return {cash, disc:d, you:+(cash-(d?d.ct/100:0)).toFixed(3)};
+}
+
+let q1,q2;
+function tiers(){ // fixed national thresholds on cash prices, so your discounts visibly turn pins greener
+  const p=S.map(s=>s.p[state.fuel]).filter(Boolean).sort((a,b)=>a-b);
+  q1=p[Math.floor(p.length/3)]; q2=p[Math.floor(p.length*2/3)];
+}
+const tier = v=>v<=q1?"c":v<=q2?"m":"d";
+
+function nearby(){
+  const day=dayCtx(), cards=cardSet(), f=state.fuel, out=[];
+  for(const s of S){
+    const pr=priced(s,f,day,cards); if(!pr) continue;
+    const dist=km(ui.me,s); if(dist>ui.radius) continue;
+    out.push({s,...pr,dist,tc:pr.you*state.tank+dist*2*CONS/100*pr.you});
+  }
+  const by={verta:(a,b)=>a.tc-b.tc, kaina:(a,b)=>a.you-b.you, arti:(a,b)=>a.dist-b.dist}[ui.sort];
+  return out.sort(by);
+}
+
+/* ===================== map ===================== */
+const dark = matchMedia("(prefers-color-scheme: dark)").matches;
+const map = new maplibregl.Map({container:"map", style:`https://tiles.openfreemap.org/styles/${dark?"dark":"positron"}`, center:[ui.me.x,ui.me.y], zoom:12.3, attributionControl:{compact:true}});
+const meEl=document.createElement("div"); meEl.className="me";
+const meMarker=new maplibregl.Marker({element:meEl}).setLngLat([ui.me.x,ui.me.y]).addTo(map);
+
+function pill(fill,ring){ // stretchable rounded pill, used with icon-text-fit
+  const r=2,w=44*r,h=30*r,c=document.createElement("canvas");c.width=w;c.height=h;const g=c.getContext("2d");
+  g.fillStyle="rgba(0,0,0,.18)";g.beginPath();g.roundRect(r,2*r,w-2*r,h-3*r,11*r);g.fill();
+  g.fillStyle=fill;g.beginPath();g.roundRect(r,r,w-2*r,h-3*r,11*r);g.fill();
+  if(ring){g.strokeStyle=ring;g.lineWidth=2*r;g.beginPath();g.roundRect(2*r,2*r,w-4*r,h-5*r,10*r);g.stroke();}
+  return {width:w,height:h,data:g.getImageData(0,0,w,h).data};
+}
+function geojson(){
+  const day=dayCtx(), cards=cardSet(), f=state.fuel;
+  return {type:"FeatureCollection",features:S.flatMap(s=>{
+    const pr=priced(s,f,day,cards); if(!pr) return [];
+    return [{type:"Feature",geometry:{type:"Point",coordinates:[s.x,s.y]},properties:{
+      id:s.id, t:tier(pr.you), k:pr.you, pl:fp(pr.you), dl:pr.disc?"\n"+ctf(pr.disc.ct):""}}];
+  })};
+}
+map.on("load",()=>{
+  const meta={pixelRatio:2,stretchX:[[24,64]],stretchY:[[24,32]],content:[18,10,70,46]};
+  map.addImage("pill-c",pill("#0E9F6E"),meta); map.addImage("pill-m",pill("#C27803"),meta);
+  map.addImage("pill-d",pill("#D6404A"),meta); map.addImage("pill-s",pill("#0B0D12","#FFB000"),meta);
+  map.addSource("st",{type:"geojson",data:geojson()});
+  map.addLayer({id:"dots",type:"circle",source:"st",maxzoom:10,paint:{
+    "circle-radius":["interpolate",["linear"],["zoom"],6,3,10,6],
+    "circle-color":["match",["get","t"],"c","#0E9F6E","m","#C27803","#D6404A"],
+    "circle-stroke-color":"#fff","circle-stroke-width":1.2}});
+  const label={"text-field":["format",["get","pl"],{},["get","dl"],{"font-scale":0.72}],
+    "text-font":["Noto Sans Bold"],"text-size":13,"text-line-height":1.05,
+    "icon-text-fit":"both","icon-text-fit-padding":[3,7,3,7]};
+  // symbol layer = automatic collision handling; cheapest pins win (symbol-sort-key)
+  map.addLayer({id:"pins",type:"symbol",source:"st",minzoom:10,layout:{...label,
+    "icon-image":["concat","pill-",["get","t"]],"symbol-sort-key":["get","k"],"text-padding":3},
+    paint:{"text-color":"#fff"}});
+  map.addLayer({id:"sel",type:"symbol",source:"st",filter:["==",["get","id"],-1],layout:{...label,
+    "icon-image":"pill-s","icon-allow-overlap":true,"text-allow-overlap":true},paint:{"text-color":"#FFB000"}});
+  for(const l of ["pins","dots"]){
+    map.on("click",l,e=>select(e.features[0].properties.id,false));
+    map.on("mouseenter",l,()=>map.getCanvas().style.cursor="pointer");
+    map.on("mouseleave",l,()=>map.getCanvas().style.cursor="");
+  }
+});
+function refreshMap(){
+  map.getSource("st")?.setData(geojson());
+  if(map.getLayer("sel")) map.setFilter("sel",["==",["get","id"],ui.sel??-1]);
+}
+
+/* ===================== prices view: overlay + sheet ===================== */
+function todaysDeals(){
+  const day=dayCtx(), cards=cardSet();
+  return RULES.filter(r=>(r.days||r.station) && (!r.days||r.days.includes(day.dow)||(r.hol&&day.hol)) && (!r.until||day.date<=r.until) && (r.ok||state.unverified))
+    .sort((a,b)=>cards.has(b.card)-cards.has(a.card)||b.ct-a.ct);
+}
+function renderTop(){
+  document.querySelectorAll("#fuelseg button").forEach(b=>b.setAttribute("aria-pressed",b.dataset.f===state.fuel));
+  const [d,t]=LEA.updated.split(" "), live=S.filter(s=>Object.values(s.t).some(x=>x>"10:00")).length;
+  document.getElementById("st-day").textContent=(ui.simulated?"Peržiūra: ":"")+DOW_LONG[ui.dow]+(dayCtx().hol?" · šventė":"");
+  document.getElementById("st-upd").textContent=`LEA ${d.slice(5).replace("-",".")} ${t.slice(0,5)} · ${live} gyvai`;
+  const cards=cardSet();
+  document.getElementById("today").innerHTML=todaysDeals().map(r=>{
+    const own=cards.has(r.card);
+    return `<button class="deal ${own?"own":""}" data-goto="v-deals"><span class="amt num">${ctf(r.ct)}</span><span>${NETS[r.net].name} · ${esc(r.title)}<small>${own?"Tau galioja":"Su "+esc(cardById(r.card).name)}${r.ok?"":" · tikrinti"}</small></span></button>`;
+  }).join("");
+  const n=state.cards.length, b=document.getElementById("cardcount"); b.hidden=!n; b.textContent=n;
+}
+
+const sheet=document.getElementById("sheet"), sbody=document.getElementById("sbody");
+function setOpen(v){ui.open=v;sheet.classList.toggle("open",v)}
+document.getElementById("grab").onclick=()=>setOpen(!ui.open);
+
+function discTag(pr){
+  if(!pr.disc) return "";
+  const r=pr.disc.r, name=r.station?"Lokali akcija":cardById(r.card).short;
+  return `<span class="tag you">${ctf(pr.disc.ct)} · ${esc(name)}${r.ok?"":" ?"}</span>`;
+}
+function renderSheet(){
+  if(ui.sel!==null) return renderDetail(S[ui.sel]);
+  const list=nearby(), f=state.fuel;
+  let h="";
+  if(list.length){
+    const b=list[0], avg=list.reduce((a,x)=>a+x.cash,0)/list.length;
+    const saved=(avg-b.you)*state.tank-b.dist*2*CONS/100*b.you;
+    h+=`<div class="hero" data-id="${b.s.id}">
+      <div class="eyebrow">Tau geriausia per ${ui.radius} km</div>
+      <h3>${esc(b.s.b)} ${isLive(b.s,f)?'<span class="tag live">gyvai</span>':""}</h3>
+      <div class="sub">${esc(street(b.s.a))} · ${kmf(b.dist)}</div>
+      <div class="pr"><div class="big num">${fp(b.you)}<small>€</small></div>${b.disc?`<div class="was num">${fp(b.cash)}</div>`:""}</div>
+      <div class="foot">${saved>0.05?`<span class="tag save num">Sutaupai ${eur(saved)}</span>`:""}${discTag(b)}<span class="tag ghost">${state.tank} l bakas</span></div>
+    </div>`;
+  } else h+=`<div class="hero"><h3>Per ${ui.radius} km degalinių nėra</h3><div class="sub">Padidink spindulį.</div></div>`;
+  h+=`<div class="tools">
+    <div class="mini" role="group" aria-label="Spindulys">${[5,10,25].map(r=>`<button data-r="${r}" aria-pressed="${r===ui.radius}">${r} km</button>`).join("")}</div>
+    <div class="mini" role="group" aria-label="Rikiavimas">${[["verta","Verta"],["kaina","Kaina"],["arti","Arti"]].map(([k,l])=>`<button data-sort="${k}" aria-pressed="${k===ui.sort}">${l}</button>`).join("")}</div>
+  </div>`;
+  h+=list.slice(0,60).map((x,i)=>`<div class="row" data-id="${x.s.id}">
+    <div class="rk ${tier(x.you)} num">${i+1}</div>
+    <div style="min-width:0"><div class="t">${esc(x.s.b)} ${isLive(x.s,f)?'<span class="tag live">'+x.s.t[f]+'</span>':""}</div>
+      <div class="s">${kmf(x.dist)} · ${esc(street(x.s.a))}</div>${x.disc?`<div class="why">${discTag(x)}</div>`:""}</div>
+    <div class="p"><b class="num">${fp(x.you)}</b>${x.disc?`<div class="was num">${fp(x.cash)}</div>`:""}</div>
+  </div>`).join("");
+  h+=`<p class="note"><b>Verta</b> rikiuoja pagal viso bako kainą su kelione iki degalinės ir atgal (${CONS} l/100 km). Kasos kainos — LEA ir degalines valdančių įmonių duomenys, darbo dienų 10:00; „gyvai“ — degalinės, kainas teikiančios dažniau. Tavo kaina = kasos kaina − didžiausia tau galiojanti nuolaida.</p>`;
+  sbody.innerHTML=h;
+}
+function renderDetail(s){
+  const day=dayCtx(), cards=cardSet(), f=state.fuel, pr=priced(s,f,day,cards);
+  const fuels=Object.keys(FUELS).map(k=>{const p=priced(s,k,day,cards);
+    return `<div class="fuel ${k===f?"on":""}"><div class="k">${FUELS[k].l}</div>${p?`<b class="num">${fp(p.you)}</b>${p.disc?`<div class="was num">${fp(p.cash)}</div>`:`<div class="sm">${s.t[k]||""}</div>`}`:`<b>—</b><div class="sm">nepateikė</div>`}</div>`}).join("");
+  let receipt="";
+  if(pr){
+    const d=pr.disc;
+    receipt=`<div class="receipt">
+      <div class="ln"><span>Kasos kaina (LEA ${s.t[f]})</span><span class="num">${fp(pr.cash)} €/l</span></div>
+      ${d?`<div class="ln"><span>${esc(cardById(d.r.card).name)}${d.r.title!==cardById(d.r.card).name?" · "+esc(d.r.title):""}</span><span class="minus num">−${fp(d.ct/100)}</span></div>`:`<div class="ln"><span style="color:var(--muted)">Tavo kortelės čia nuolaidos neduoda</span></div>`}
+      <div class="ln tot"><span>Tavo kaina</span><span class="num">${fp(pr.you)} €/l</span></div>
+      <div class="ln" style="color:var(--muted);font-size:13px"><span>${state.tank} l bakas</span><span class="num">${eur(pr.you*state.tank)}${d?` (−${eur(d.ct/100*state.tank)})`:""}</span></div>
+    </div>`;
+  }
+  const mine=pr?.disc?.ct||0;
+  const others=RULES.filter(r=>!cards.has(r.card)&&ruleApplies(r,s,f,day)&&ctOf(r,f)>mine);
+  const nav=/iPhone|iPad/.test(navigator.userAgent)?`maps://?daddr=${s.y},${s.x}`:`https://www.google.com/maps/dir/?api=1&destination=${s.y},${s.x}`;
+  sbody.innerHTML=`<div class="detail">
+    <button class="back" id="back"><svg class="i" viewBox="0 0 24 24"><path d="M15 18l-6-6 6-6"/></svg>Visos degalinės</button>
+    <h2>${esc(s.b)} ${isLive(s,f)?'<span class="tag live">gyvai</span>':""}</h2>
+    <div class="addr">${esc(s.a)} · ${kmf(km(ui.me,s))}<br>${esc(s.c)}</div>
+    <div class="fuels">${fuels}</div>
+    ${receipt}
+    ${others.length?`<div class="others"><div class="eyebrow" style="margin:6px 0 2px">Čia būtų pigiau su</div>${others.map(r=>`<div class="o"><span><b>${esc(cardById(r.card).name)}</b> · ${esc(r.title)}${r.ok?"":' <span class="tag warn">tikrinti</span>'}</span><span class="tag ink num">${ctf(ctOf(r,f))}</span></div>`).join("")}</div>`:""}
+    <div class="actions"><a class="btn primary" href="${nav}" target="_blank" rel="noopener"><svg class="i" viewBox="0 0 24 24"><path d="M3 11l18-8-8 18-2-8-8-2z"/></svg>Vesti</a></div>
+  </div>`;
+  document.getElementById("back").onclick=()=>{ui.sel=null;refreshMap();renderSheet()};
+}
+function select(id,fly){
+  ui.sel=id; setOpen(true);
+  const s=S[id]; if(fly||map.getZoom()<12) map.easeTo({center:[s.x,s.y],zoom:Math.max(map.getZoom(),13.5),offset:[0,-150]});
+  refreshMap(); renderSheet();
+}
+sbody.addEventListener("click",e=>{
+  const r=e.target.closest("[data-r]"), so=e.target.closest("[data-sort]"), row=e.target.closest("[data-id]");
+  if(r){ui.radius=+r.dataset.r;renderSheet()} else if(so){ui.sort=so.dataset.sort;renderSheet()} else if(row){select(+row.dataset.id,true)}
+});
+
+/* ===================== deals view ===================== */
+function renderDeals(){
+  const day=dayCtx(), cards=cardSet();
+  const week=Object.keys(NETS).map(n=>{
+    const cells=WEEK.map(dw=>{
+      let best=null;
+      for(const r of RULES){
+        if(r.net!==n||r.station||(r.days&&!r.days.includes(dw))||(r.until&&TODAY>r.until)||(!r.ok&&!state.unverified)) continue;
+        if(!best||r.ct>best.ct||(r.ct===best.ct&&cards.has(r.card))) best=r;
+      }
+      const cls=best&&cards.has(best.card)?"own":best&&best.days?"hi":"";
+      return `<td class="${cls} ${dw===day.dow?"now":""} num">${best?String(best.ct).replace(".",","):"–"}</td>`;
+    }).join("");
+    return `<tr><td class="n">${NETS[n].name.replace("Baltic Petroleum","Baltic P.")}</td>${cells}</tr>`;
+  }).join("");
+  let groups="";
+  for(const n of Object.keys(NETS)){
+    groups+=`<div class="net"><span class="mono" style="background:${NETS[n].color}">${NETS[n].name[0]}</span><div><h3>${NETS[n].name}</h3><span>${S.filter(s=>netOf(s)===n).length} degalinės LEA duomenyse</span></div></div>`;
+    groups+=RULES.filter(r=>r.net===n).map(r=>{
+      const own=cards.has(r.card);
+      const when=r.days?daysTxt(r.days)+(r.hol?" + šventės":""):r.station?"35 degalinės":"Kasdien";
+      return `<div class="rule ${own?"mine":""}">
+        <div class="amt num">${String(r.ct).replace(".",",")}<small>ct/l</small></div>
+        <div class="ti">${esc(r.title)}</div>
+        <div class="cond">${esc(r.cond)}</div>
+        <div class="chips"><span class="tag ${own?"you":"ghost"}">${own?"✓ ":""}${esc(cardById(r.card).name)}</span><span class="tag ghost">${when}</span>${r.ok?"":'<span class="tag warn">Reikia patikrinti</span>'}<a href="${r.src}" target="_blank" rel="noopener">Šaltinis ↗</a></div>
+      </div>`}).join("");
+  }
+  document.getElementById("deals").innerHTML=`
+    <h1 class="h1">Nuolaidos</h1>
+    <p class="lead">LEA skelbia <b>kasos kainas</b> — be lojalumo nuolaidų. Bet daugelis pilasi su kortele, todėl Bakas rodo kainą, kurią mokėsi būtent tu.</p>
+    <div class="panel">
+      <h3>Kaip skaičiuojame</h3><div class="sub">Nuolaidos nesumuojamos — taikome didžiausią tau galiojančią.</div>
+      <div class="how"><div><b class="num">1,949</b><small>kasos kaina</small></div><span class="op">−</span><div><b class="num">0,100</b><small>tavo nuolaida</small></div><span class="op">=</span><div class="res"><b class="num">1,849</b><small>tavo kaina</small></div></div>
+    </div>
+    <div class="panel">
+      <h3>Savaitės kalendorius</h3><div class="sub">Didžiausia nuolaida, ct/l (be vietinių akcijų).</div>
+      <table class="week"><thead><tr><th></th>${WEEK.map(d=>`<th class="${d===day.dow?"now":""}">${DOW_SHORT[d]}</th>`).join("")}</tr></thead><tbody>${week}</tbody></table>
+      <div class="legend"><span><i style="background:var(--you)"></i>Tau galioja</span><span><i style="background:var(--ink)"></i>Dienos akcija</span><span><i style="background:var(--bg);box-shadow:inset 0 0 0 1px var(--line)"></i>Įprasta</span></div>
+      <div class="eyebrow" style="margin-top:14px">Peržiūrėti kainas kitą dieną</div>
+      <div class="daysim">${WEEK.map(d=>`<button data-dow="${d}" aria-pressed="${d===ui.dow}">${DOW_SHORT[d]}</button>`).join("")}</div>
+    </div>
+    ${groups}
+    <p class="note">Sąlygos surinktos iš tinklų svetainių 2026-10-07. „Reikia patikrinti“ — akcija rasta, bet jos puslapis tinklo svetainėje šiuo metu nepasiekiamas. Orlen, Saurida, Jozita, Alauša ir kitų tinklų aktyvių nuolaidų programų neradome.</p>`;
+}
+document.getElementById("deals").addEventListener("click",e=>{
+  const d=e.target.closest("[data-dow]"); if(!d) return;
+  ui.dow=+d.dataset.dow; ui.simulated=ui.dow!==now.getDay();
+  const y=document.getElementById("deals").scrollTop; rerender(); document.getElementById("deals").scrollTop=y;
+});
+
+/* ===================== cards view ===================== */
+function cardHint(c){
+  const rs=RULES.filter(r=>r.card===c.id), base=rs.find(r=>!r.days&&!r.station);
+  const extra=rs.filter(r=>r.days||r.station).map(r=>`${ctf(r.ct)} ${r.days?daysTxt(r.days):"kai kur"}`);
+  return [base?ctf(base.ct)+" kasdien":null,...extra].filter(Boolean).join(" · ");
+}
+function cardOptions(){
+  return Object.keys(NETS).map(n=>`<div class="grp">${NETS[n].name}</div>`+CARDS.filter(c=>c.net===n).map(c=>`
+    <label class="copt"><span class="mono" style="background:${NETS[n].color}">${c.name[0]}</span>
+      <span class="tx"><b>${esc(c.name)}</b><small>${esc(cardHint(c))}</small><small>${esc(c.who)}</small></span>
+      <input type="checkbox" data-card="${c.id}" ${state.cards.includes(c.id)?"checked":""}><span class="tick"><svg viewBox="0 0 24 24" fill="none"><path d="M5 12l5 5 9-10"/></svg></span>
+    </label>`).join("")).join("");
+}
+function advice(){ // which extra card would make the cheapest tank within 10 km cheaper, today
+  const day=dayCtx(), mine=cardSet(), f=state.fuel;
+  const near=S.filter(s=>s.p[f]&&km(ui.me,s)<=10); if(!near.length) return [];
+  const bestWith=cs=>Math.min(...near.map(s=>priced(s,f,day,cs).you));
+  const cur=bestWith(mine);
+  return CARDS.filter(c=>!mine.has(c.id)).map(c=>({c,gain:(cur-bestWith(new Set([...mine,c.id])))*state.tank}))
+    .filter(x=>x.gain>0.01).sort((a,b)=>b.gain-a.gain).slice(0,3);
+}
+function renderCards(){
+  const adv=advice();
+  document.getElementById("cards").innerHTML=`
+    <h1 class="h1">Mano kortelės</h1>
+    <p class="lead">Pažymėk, kokias turi — kainos žemėlapyje persiskaičiuos iškart.</p>
+    ${adv.length?`<div class="panel advice"><h3>Labiausiai apsimokėtų</h3><div class="sub">Pigiausias ${state.tank} l bakas per 10 km nuo tavęs ${ui.simulated?DOW_LONG[ui.dow].toLowerCase():"šiandien"} būtų pigesnis:</div>
+      ${adv.map(x=>`<div class="a"><span class="mono" style="background:${NETS[x.c.net].color}">${x.c.name[0]}</span><div class="tx"><b>${esc(x.c.name)}</b>${esc(x.c.who)}</div><span class="tag save num">−${eur(x.gain)}</span></div>`).join("")}</div>`
+      :`<div class="panel"><h3>Tavo kortelės jau optimalios</h3><div class="sub" style="margin:0">Jokia kita kortelė šiandien nepadarytų pigiausio bako per 10 km pigesnio.</div></div>`}
+    ${cardOptions()}
+    <div class="grp">Nustatymai</div>
+    <div class="panel">
+      <div class="set"><label for="c-tank">Pilu vienu kartu</label><input type="range" id="c-tank" min="10" max="80" step="5" value="${state.tank}"><output class="num">${state.tank} l</output></div>
+      <div class="set"><label for="c-unv">Įskaičiuoti nepatvirtintas akcijas<small>Akcijos, kurių puslapio šiuo metu nėra</small></label><input type="checkbox" class="switch" id="c-unv" ${state.unverified?"checked":""}></div>
+      <div class="set"><label>Įvadas</label><button class="tag ghost" id="c-onb" style="padding:7px 10px">Rodyti iš naujo</button></div>
+    </div>`;
+}
+const cardsEl=document.getElementById("cards");
+cardsEl.addEventListener("change",e=>{
+  if(e.target.dataset.card) toggleCard(e.target.dataset.card,e.target.checked);
+  if(e.target.id==="c-unv"){state.unverified=e.target.checked;save();rerender();keepScroll(renderCards)}
+});
+cardsEl.addEventListener("input",e=>{
+  if(e.target.id==="c-tank"){state.tank=+e.target.value;e.target.nextElementSibling.textContent=state.tank+" l";save();renderSheet()}
+});
+cardsEl.addEventListener("click",e=>{ if(e.target.id==="c-onb") openOnb(); });
+function keepScroll(fn){const y=cardsEl.scrollTop;fn();cardsEl.scrollTop=y}
+function toggleCard(id,on){
+  state.cards=state.cards.filter(c=>c!==id); if(on) state.cards.push(id); save();
+  rerender(); keepScroll(renderCards);
+}
+
+/* ===================== tabs & controls ===================== */
+function show(v){
+  document.querySelectorAll(".view").forEach(x=>x.classList.toggle("on",x.id===v));
+  document.querySelectorAll(".tabbar button").forEach(b=>b.setAttribute("aria-selected",b.dataset.v===v));
+  if(v==="v-cards") renderCards(); if(v==="v-deals") renderDeals(); if(v==="v-map") map.resize();
+}
+document.querySelectorAll(".tabbar button").forEach(b=>b.onclick=()=>show(b.dataset.v));
+document.getElementById("today").addEventListener("click",e=>{const g=e.target.closest("[data-goto]"); if(g) show(g.dataset.goto)});
+document.querySelectorAll("#fuelseg button").forEach(b=>b.onclick=()=>{state.fuel=b.dataset.f;save();rerender()});
+document.getElementById("locate").onclick=()=>{
+  navigator.geolocation?.getCurrentPosition(p=>{
+    ui.me={y:p.coords.latitude,x:p.coords.longitude}; meMarker.setLngLat([ui.me.x,ui.me.y]);
+    map.easeTo({center:[ui.me.x,ui.me.y],zoom:12.5}); ui.sel=null; renderSheet();
+  },()=>alert("Nepavyko nustatyti vietos — rodome Vilniaus centrą."));
+};
+
+/* ===================== onboarding ===================== */
+const onb=document.getElementById("onb"); let step=0;
+function openOnb(){
+  onb.hidden=false;
+  document.getElementById("onb-cards").innerHTML=cardOptions();
+  document.getElementById("onb-fuel").innerHTML=Object.keys(FUELS).map(k=>{
+    const ps=S.map(s=>s.p[k]).filter(Boolean), avg=ps.reduce((a,b)=>a+b,0)/ps.length;
+    return `<button class="fp" data-f="${k}" aria-pressed="${k===state.fuel}"><span class="ab">${FUELS[k].s}</span><span><b>${FUELS[k].l}</b><small>vidutiniškai ${fp(avg)} € Lietuvoje</small></span></button>`}).join("");
+  document.getElementById("o-tank").value=state.tank; document.getElementById("o-tank-v").textContent=state.tank+" l";
+  goStep(0);
+}
+function goStep(i){
+  step=i;
+  onb.querySelectorAll(".step").forEach(s=>s.classList.toggle("on",+s.dataset.s===i));
+  onb.querySelectorAll(".dots i").forEach((d,k)=>d.classList.toggle("on",k<=i));
+  document.getElementById("next").textContent=["Pradėti","Toliau","Rodyti mano kainas"][i];
+  document.getElementById("skip").style.visibility=i===2?"hidden":"visible";
+}
+function closeOnb(){ onb.hidden=true; state.onboarded=true; save(); rerender(); show("v-map"); }
+document.getElementById("next").onclick=()=>step<2?goStep(step+1):closeOnb();
+document.getElementById("skip").onclick=closeOnb;
+onb.addEventListener("change",e=>{ const id=e.target.dataset.card; if(!id) return; state.cards=state.cards.filter(c=>c!==id); if(e.target.checked) state.cards.push(id); save(); });
+onb.addEventListener("click",e=>{ const b=e.target.closest(".fp"); if(!b) return; state.fuel=b.dataset.f; save(); onb.querySelectorAll(".fp").forEach(x=>x.setAttribute("aria-pressed",x===b)); });
+document.getElementById("o-tank").oninput=e=>{state.tank=+e.target.value;document.getElementById("o-tank-v").textContent=state.tank+" l";save()};
+
+/* ===================== boot ===================== */
+function rerender(){ tiers(); renderTop(); refreshMap(); renderSheet(); renderDeals(); }
+rerender();
+if(!state.onboarded) openOnb();
+</script>
+</body>
+</html>

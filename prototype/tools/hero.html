@@ -1,0 +1,81 @@
+<!doctype html>
+<html lang="lt">
+<head>
+<meta charset="utf-8">
+<title>Hero render</title>
+<link rel="stylesheet" href="https://unpkg.com/maplibre-gl@4.7.1/dist/maplibre-gl.css">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Archivo:wdth,wght@62..125,400..900&display=swap">
+<style>body{margin:0;background:#888;font-family:Archivo}#m{width:375px;height:293px}#out{display:block;margin-top:10px;width:375px}</style>
+</head>
+<body>
+<!-- Renders the onboarding hero (static map + today's price pins, feathered edges) and saves it
+     through scripts/save_server.py. Open: /tools/hero.html?theme=dark  or  ?theme=light -->
+<div id="m"></div><canvas id="out"></canvas><p id="log">rendering…</p>
+<script src="../logos.js"></script>
+<script src="../data.js"></script>
+<script src="https://unpkg.com/maplibre-gl@4.7.1/dist/maplibre-gl.js"></script>
+<script>
+const theme=new URLSearchParams(location.search).get("theme")||"light", dark=theme==="dark";
+const CSS_W=375, CSS_H=293, SC=2.8, W=Math.round(CSS_W*SC), H=Math.round(CSS_H*SC);
+const CENTER=[25.2800,54.7000], ZOOM=11.65;
+const PAL=dark?{n:{bg:"#1A1A1C",bd:"#34343A",fg:"#F3F1EC",mono:"#262629",monoInk:"#C9C5BC"},t:{bg:"#F3F1EC",fg:"#121212",mono:"#E3DFD6",monoInk:"#45433E"},s:{bg:"#FFC21A",bd:"#121212",fg:"#191300",mono:"#FFE7A3",monoInk:"#191300"}}
+              :{n:{bg:"#FFFFFF",bd:"#D9D4CA",fg:"#121212",mono:"#ECE9E2",monoInk:"#45433E"},t:{bg:"#121212",fg:"#FFC21A",mono:"#2A2A2D",monoInk:"#E8E5DE"},s:{bg:"#FFC21A",bd:"#121212",fg:"#191300",mono:"#FFE7A3",monoInk:"#191300"}};
+const LOGOS=window.LOGOS, P=v=>v.toFixed(3).replace(".",",");
+const initials=t=>{const w=String(t).replace(/^(UAB|AB)\s+/i,"").replace(/[^A-Za-zĄČĘĖĮŠŲŪŽąčęėįšųūž ]/g,"").trim().split(/\s+/);return ((w[0]||"?")[0]+(w[1]?w[1][0]:(w[0][1]||""))).toUpperCase()};
+const loadImg=u=>new Promise(r=>{const i=new Image();i.onload=()=>r(i);i.onerror=()=>r(null);i.src="../"+u});
+
+const map=new maplibregl.Map({container:"m",style:`https://tiles.openfreemap.org/styles/${dark?"dark":"positron"}`,center:CENTER,zoom:ZOOM,
+  interactive:false,attributionControl:false,pixelRatio:SC,preserveDrawingBuffer:true,fadeDuration:0});
+
+function pin(g,cx,cy,s,label,C,logo){ // same pill as the live map, drawn at SC
+  const R=SC,Hh=24,PD=3,L=18,GAP=5,FS=14.5;
+  g.font=`800 condensed ${FS*R}px Archivo`; const tw=g.measureText(label).width/R, Wd=PD+L+GAP+tw+8;
+  const x=cx-Wd*R/2, y=cy-Hh*R/2;
+  g.save(); g.shadowColor="rgba(0,0,0,.22)"; g.shadowBlur=4*R; g.shadowOffsetY=1*R;
+  g.fillStyle=C.bg; g.beginPath(); g.roundRect(x,y,Wd*R,Hh*R,8*R); g.fill(); g.restore();
+  if(C.bd){ g.strokeStyle=C.bd; g.lineWidth=R*.9; g.beginPath(); g.roundRect(x+.5*R,y+.5*R,(Wd-1)*R,(Hh-1)*R,7.5*R); g.stroke(); }
+  const lx=x+PD*R, ly=y+(Hh-L)/2*R, ls=L*R;
+  g.save(); g.beginPath(); g.roundRect(lx,ly,ls,ls,5*R); g.clip();
+  if(logo){ g.fillStyle="#fff"; g.fillRect(lx,ly,ls,ls); const k=Math.max(ls/logo.width,ls/logo.height); g.drawImage(logo,lx+(ls-logo.width*k)/2,ly+(ls-logo.height*k)/2,logo.width*k,logo.height*k); }
+  else { g.fillStyle=C.mono; g.fillRect(lx,ly,ls,ls); g.fillStyle=C.monoInk; g.font=`800 ${7.5*R}px Archivo`; g.textAlign="center"; g.textBaseline="middle"; g.fillText(initials(s.b),lx+ls/2,ly+ls/2+.5*R); }
+  g.restore();
+  g.font=`800 condensed ${FS*R}px Archivo`; g.fillStyle=C.fg; g.textAlign="left"; g.textBaseline="middle"; g.fillText(label,lx+ls+GAP*R,y+(Hh/2+.6)*R);
+  return [x,y,x+Wd*R,y+Hh*R];
+}
+function feather(g){ // smooth fade to transparent on every edge, so the picture has no visible border
+  const id=g.getImageData(0,0,W,H), d=id.data, ss=t=>{t=Math.max(0,Math.min(1,t));return t*t*(3-2*t)};
+  const ex=W*.22, ey=H*.32;
+  for(let y=0;y<H;y++){ const ay=ss(Math.min(y,H-1-y)/ey); for(let x=0;x<W;x++){ const a=Math.pow(ss(Math.min(x,W-1-x)/ex)*ay,1.35); d[(y*W+x)*4+3]*=a; } }
+  g.putImageData(id,0,0);
+}
+map.once("idle",async()=>{
+  await document.fonts.load("800 condensed 40px Archivo");
+  const out=document.getElementById("out"); out.width=W; out.height=H; const g=out.getContext("2d");
+  g.drawImage(map.getCanvas(),0,0,W,H);
+  // match the basemap's background exactly to the app paper so the fade has nothing to reveal
+  if(dark){ g.fillStyle="rgba(15,15,16,.10)"; g.fillRect(0,0,W,H); }
+  else { g.globalCompositeOperation="multiply"; g.fillStyle="#F3F1EC"; g.fillRect(0,0,W,H); g.globalCompositeOperation="source-over"; }
+  const cand=LEA.stations.filter(s=>s.p.benzinas_95).map(s=>{const pt=map.project([s.x,s.y]);return {s,p:s.p.benzinas_95,x:pt.x*SC,y:pt.y*SC}})
+    .filter(c=>c.x>W*.16&&c.x<W*.84&&c.y>H*.2&&c.y<H*.8).sort((a,b)=>a.p-b.p);
+  const keys=[...new Set(Object.values(LOGOS))], imgs=await Promise.all(keys.map(loadImg));
+  const logoFor=s=>LOGOS[s.c]?imgs[keys.indexOf(LOGOS[s.c])]:null;
+  const placed=[], boxes=[];
+  for(const c of cand){ // greedy, cheapest first, no overlaps
+    const w=(26+c.p.toFixed(3).length*8.2+8)*SC, h=24*SC, b=[c.x-w/2-10,c.y-h/2-8,c.x+w/2+10,c.y+h/2+8];
+    if(boxes.some(o=>!(b[2]<o[0]||b[0]>o[2]||b[3]<o[1]||b[1]>o[3]))) continue;
+    boxes.push(b); placed.push(c); if(placed.length===8) break;
+  }
+  placed.slice().reverse().forEach(c=>{const i=placed.indexOf(c); pin(g,c.x,c.y,c.s,P(c.p),PAL[i===0?"s":i<3?"t":"n"],logoFor(c.s));});
+  const hx=W/2, hy=H*.58, r=8*SC; // "you are here"
+  g.fillStyle="rgba(255,194,26,.28)"; g.beginPath(); g.arc(hx,hy,r*2,0,7); g.fill();
+  g.fillStyle="#FFC21A"; g.beginPath(); g.arc(hx,hy,r,0,7); g.fill();
+  g.fillStyle=dark?"#F3F1EC":"#121212"; g.beginPath(); g.arc(hx,hy,r*.55,0,7); g.fill();
+  feather(g);
+  const blob=await new Promise(r=>out.toBlob(r,"image/webp",.86));
+  const res=await fetch(`http://localhost:8799/save?name=hero-${theme}.webp`,{method:"POST",body:blob}).then(r=>r.text()).catch(e=>"save failed: "+e);
+  document.getElementById("log").textContent=`${placed.length} pins · ${Math.round(blob.size/1024)} KB · ${res}`;
+  window.DONE=true;
+});
+</script>
+</body>
+</html>

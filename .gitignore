@@ -1,0 +1,16 @@
+.env
+.env.*
+!.env.example
+node_modules/
+data/history/
+argus/
+.expo/
+dist/
+supabase/.temp/
+supabase/.branches/
+supabase/functions/.env
+
+# local tool config and raw data dumps (regenerate with scripts/fetch-lea.mjs)
+.claude/
+app/.claude/
+data/
